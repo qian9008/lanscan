@@ -1,0 +1,22 @@
+#!/bin/sh
+
+# OpenWrt UCI defaults for LAN Scanner
+
+# 创建UCI配置
+uci batch <<EOF
+set lanscan.@lanscan[0]='lanscan'
+set lanscan.@lanscan[0].enabled='1'
+set lanscan.@lanscan[0].port='8082'
+set lanscan.@lanscan[0].scan_interval='300'
+set lanscan.@lanscan[0].bind_addr='0.0.0.0'
+commit lanscan
+EOF
+
+# 重启网络服务以应用配置
+/etc/init.d/network restart
+
+# 启用lanscan服务
+/etc/init.d/lanscan enable
+
+echo "LAN Scanner configuration initialized"
+echo "Web interface: http://$(uci get network.lan.ipaddr):8082"

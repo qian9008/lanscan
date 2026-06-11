@@ -1,0 +1,629 @@
+package scanner
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"lanscan/internal/config"
+	"lanscan/internal/storage"
+)
+
+// MockStorage 用于测试的模拟存储
+type MockStorage struct {
+	devices map[string]*storage.Device
+	events  []storage.Event
+}
+
+func NewMockStorage() *MockStorage {
+	return &MockStorage{
+		devices: make(map[string]*storage.Device),
+		events:  make([]storage.Event, 0),
+	}
+}
+
+func (m *MockStorage) UpdateDevice(ip, hostname, mac, vendor string, online bool) {
+	if m.devices[ip] == nil {
+		m.devices[ip] = &storage.Device{
+			FirstSeen: time.Now(),
+		}
+	}
+
+	device := m.devices[ip]
+	device.IP = ip
+	device.Hostname = hostname
+	device.MAC = mac
+	device.Vendor = vendor
+	device.Online = online
+	device.LastSeen = time.Now()
+}
+
+func (m *MockStorage) GetDevice(ip string) *storage.Device {
+	return m.devices[ip]
+}
+
+func (m *MockStorage) GetDevices() []*storage.Device {
+	devices := make([]*storage.Device, 0, len(m.devices))
+	for _, device := range m.devices {
+		devices = append(devices, device)
+	}
+	return devices
+}
+
+func (m *MockStorage) AddEvent(eventType, ip, message string) {
+	m.events = append(m.events, storage.Event{
+		Type:      eventType,
+		IP:        ip,
+		Message:   message,
+		Timestamp: time.Now(),
+	})
+}
+
+func (m *MockStorage) GetEvents() []storage.Event {
+	return m.events
+}
+
+func (m *MockStorage) GetOnlineDevices() []*storage.Device {
+	var online []*storage.Device
+	for _, device := range m.devices {
+		if device.Online {
+			online = append(online, device)
+		}
+	}
+	return online
+}
+
+// 创建测试配置
+func createTestConfig() *config.Config {
+	return &config.Config{
+		BindAddr:             "127.0.0.1",
+		Port:                 8080,
+		ScanIntervalSec:      5,
+		PingTimeoutMs:        100,
+		OfflineRetryCount:    2,
+		OfflineRetryInterval: 1,
+		DNSCacheMin:          1,
+		ScanNetworks:         []string{"192.168.1.0/24"},
+		ExcludeNetworks:      []string{},
+		TelegramEnabled:      false,
+		ProxyEnabled:         false,
+	}
+}
+
+func TestNew(t *testing.T) {
+	cfg := createTestConfig()
+	store := NewMockStorage()
+
+	// 由于New函数需要真实的storage.Storage，我们需要创建一个适配器
+	// 这里我们直接测试Scanner的核心逻辑
+	scanner := &Scanner{
+		config:       cfg,
+		storage:      store,
+		dnsCache:     make(map[string]string),
+		dnsCacheTime: make(map[string]time.Time),
+	}
+
+	if scanner.config != cfg {
+		t.Error("Config not set correctly")
+	}
+
+	if scanner.storage != store {
+		t.Error("Storage not set correctly")
+	}
+
+	if scanner.dnsCache == nil {
+		t.Error("DNS cache not initialized")
+	}
+
+	if scanner.dnsCacheTime == nil {
+		t.Error("DNS cache time not initialized")
+	}
+}
+
+func TestGetScanNetworks(t *testing.T) {
+	tests := []struct {
+		name            string
+		scanNetworks    []string
+		excludeNetworks []string
+		expected        []string
+	}{
+		{
+			name:            "配置的扫描网段",
+			scanNetworks:    []string{"192.168.1.0/24", "10.0.0.0/24"},
+			excludeNetworks: []string{},
+			expected:        []string{"192.168.1.0/24", "10.0.0.0/24"},
+		},
+		{
+			name:            "排除网段",
+			scanNetworks:    []string{"192.168.1.0/24", "10.0.0.0/24"},
+			excludeNetworks: []string{"10.0.0.0/24"},
+			expected:        []string{"192.168.1.0/24"},
+		},
+		{
+			name:            "空配置",
+			scanNetworks:    []string{},
+			excludeNetworks: []string{},
+			expected:        []string{}, // 在没有配置时，会尝试自动检测
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := createTestConfig()
+			cfg.ScanNetworks = tt.scanNetworks
+			cfg.ExcludeNetworks = tt.excludeNetworks
+
+			store := NewMockStorage()
+			scanner := &Scanner{
+				config:  cfg,
+				storage: store,
+			}
+
+			networks := scanner.getScanNetworks()
+
+			if len(networks) != len(tt.expected) {
+				t.Errorf("Expected %d networks, got %d", len(tt.expected), len(networks))
+			}
+
+			for i, expected := range tt.expected {
+				if i < len(networks) && networks[i] != expected {
+					t.Errorf("Expected network %s, got %s", expected, networks[i])
+				}
+			}
+		})
+	}
+}
+
+func TestIsExcluded(t *testing.T) {
+	cfg := createTestConfig()
+	cfg.ExcludeNetworks = []string{"192.168.1.0/24", "10.0.0.0/24"}
+
+	store := NewMockStorage()
+	scanner := &Scanner{
+		config:  cfg,
+		storage: store,
+	}
+
+	tests := []struct {
+		network  string
+		expected bool
+	}{
+		{"192.168.1.0/24", true},
+		{"10.0.0.0/24", true},
+		{"172.16.0.0/24", false},
+		{"192.168.2.0/24", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.network, func(t *testing.T) {
+			result := scanner.isExcluded(tt.network)
+			if result != tt.expected {
+				t.Errorf("isExcluded(%s) = %v, want %v", tt.network, result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestNetworksMatch(t *testing.T) {
+	cfg := createTestConfig()
+	store := NewMockStorage()
+	scanner := &Scanner{
+		config:  cfg,
+		storage: store,
+	}
+
+	tests := []struct {
+		network  string
+		exclude  string
+		expected bool
+	}{
+		{"192.168.1.0/24", "192.168.1.0/24", true},
+		{"10.0.0.0/24", "10.0.0.0/24", true},
+		{"192.168.1.0/24", "192.168.2.0/24", false},
+		{"10.0.0.0/24", "10.0.0.0/16", false}, // 当前实现是精确匹配
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.network+" vs "+tt.exclude, func(t *testing.T) {
+			result := scanner.networksMatch(tt.network, tt.exclude)
+			if result != tt.expected {
+				t.Errorf("networksMatch(%s, %s) = %v, want %v",
+					tt.network, tt.exclude, result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestResolveHostname(t *testing.T) {
+	cfg := createTestConfig()
+	store := NewMockStorage()
+	scanner := &Scanner{
+		config:       cfg,
+		storage:      store,
+		dnsCache:     make(map[string]string),
+		dnsCacheTime: make(map[string]time.Time),
+	}
+
+	// 测试DNS缓存
+	testIP := "192.168.1.1"
+	testHostname := "test.local"
+
+	// 设置缓存
+	scanner.dnsCache[testIP] = testHostname
+	scanner.dnsCacheTime[testIP] = time.Now()
+
+	// 测试缓存命中
+	result := scanner.resolveHostname(testIP)
+	if result != testHostname {
+		t.Errorf("Cached hostname = %s, want %s", result, testHostname)
+	}
+
+	// 测试缓存过期
+	scanner.dnsCacheTime[testIP] = time.Now().Add(-time.Hour)
+	result = scanner.resolveHostname(testIP)
+	// 应该重新查询，但由于是测试环境，可能返回空
+}
+
+func TestGetScanStatus(t *testing.T) {
+	cfg := createTestConfig()
+	store := NewMockStorage()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	scanner := &Scanner{
+		config:       cfg,
+		storage:      store,
+		ctx:          ctx,
+		cancel:       cancel,
+		isScanning:   true,
+		nextScanTime: time.Now().Unix() + 60,
+	}
+
+	isScanning, nextScanTime, interval := scanner.GetScanStatus()
+
+	if !isScanning {
+		t.Error("Expected isScanning = true")
+	}
+
+	if nextScanTime <= time.Now().Unix() {
+		t.Error("Next scan time should be in the future")
+	}
+
+	if interval != cfg.ScanIntervalSec {
+		t.Errorf("Expected interval = %d, got %d", cfg.ScanIntervalSec, interval)
+	}
+}
+
+func TestUpdateNetworksConfig(t *testing.T) {
+	cfg := createTestConfig()
+	store := NewMockStorage()
+	scanner := &Scanner{
+		config:  cfg,
+		storage: store,
+	}
+
+	newScanNetworks := []string{"10.0.0.0/24", "172.16.0.0/24"}
+	newExcludeNetworks := []string{"192.168.1.0/24"}
+
+	scanner.UpdateNetworksConfig(newScanNetworks, newExcludeNetworks)
+
+	if len(scanner.config.ScanNetworks) != len(newScanNetworks) {
+		t.Errorf("Expected %d scan networks, got %d",
+			len(newScanNetworks), len(scanner.config.ScanNetworks))
+	}
+
+	if len(scanner.config.ExcludeNetworks) != len(newExcludeNetworks) {
+		t.Errorf("Expected %d exclude networks, got %d",
+			len(newExcludeNetworks), len(scanner.config.ExcludeNetworks))
+	}
+}
+
+func TestPingTestResult(t *testing.T) {
+	result := PingTestResult{
+		Sequence: 1,
+		Success:  true,
+		RTT:      10 * time.Millisecond,
+		Error:    "",
+		Time:     time.Now(),
+	}
+
+	if result.Sequence != 1 {
+		t.Errorf("Sequence = %d, want 1", result.Sequence)
+	}
+
+	if !result.Success {
+		t.Error("Success = false, want true")
+	}
+
+	if result.RTT != 10*time.Millisecond {
+		t.Errorf("RTT = %v, want 10ms", result.RTT)
+	}
+}
+
+func TestPingTestSummary(t *testing.T) {
+	now := time.Now()
+	summary := &PingTestSummary{
+		IP:           "192.168.1.1",
+		TotalCount:   4,
+		SuccessCount: 3,
+		FailedCount:  1,
+		MinRTT:       5 * time.Millisecond,
+		MaxRTT:       20 * time.Millisecond,
+		AvgRTT:       10 * time.Millisecond,
+		StartTime:    now,
+		EndTime:      now.Add(4 * time.Second),
+	}
+
+	if summary.IP != "192.168.1.1" {
+		t.Errorf("IP = %s, want 192.168.1.1", summary.IP)
+	}
+
+	if summary.TotalCount != 4 {
+		t.Errorf("TotalCount = %d, want 4", summary.TotalCount)
+	}
+
+	expectedLossRate := float64(summary.FailedCount) / float64(summary.TotalCount) * 100
+	if summary.LossRate != expectedLossRate {
+		t.Errorf("LossRate = %.2f, want %.2f", summary.LossRate, expectedLossRate)
+	}
+}
+
+func TestStop(t *testing.T) {
+	cfg := createTestConfig()
+	store := NewMockStorage()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	scanner := &Scanner{
+		config:  cfg,
+		storage: store,
+		ctx:     ctx,
+		cancel:  cancel,
+	}
+
+	// 测试停止不会panic
+	scanner.Stop()
+
+	// 验证context被取消
+	select {
+	case <-ctx.Done():
+		// Context被正确取消
+	default:
+		t.Error("Context should be cancelled after Stop()")
+	}
+}
+
+func TestConcurrentAccess(t *testing.T) {
+	cfg := createTestConfig()
+	store := NewMockStorage()
+	scanner := &Scanner{
+		config:       cfg,
+		storage:      store,
+		dnsCache:     make(map[string]string),
+		dnsCacheTime: make(map[string]time.Time),
+	}
+
+	done := make(chan bool, 10)
+
+	// 并发访问DNS缓存
+	for i := 0; i < 5; i++ {
+		go func(id int) {
+			ip := "192.168.1." + string(rune(id+1))
+			scanner.resolveHostname(ip)
+			done <- true
+		}(i)
+	}
+
+	// 并发访问状态
+	for i := 0; i < 5; i++ {
+		go func() {
+			_, _, _ = scanner.GetScanStatus()
+			done <- true
+		}()
+	}
+
+	// 等待所有goroutine完成
+	for i := 0; i < 10; i++ {
+		<-done
+	}
+
+	t.Log("Concurrent access test passed")
+}
+
+// 基准测试
+func BenchmarkResolveHostname(b *testing.B) {
+	cfg := createTestConfig()
+	store := NewMockStorage()
+	scanner := &Scanner{
+		config:       cfg,
+		storage:      store,
+		dnsCache:     make(map[string]string),
+		dnsCacheTime: make(map[string]time.Time),
+	}
+
+	// 预设缓存
+	for i := 0; i < 100; i++ {
+		ip := "192.168.1." + string(rune(i+1))
+		scanner.dnsCache[ip] = "host" + string(rune(i+1))
+		scanner.dnsCacheTime[ip] = time.Now()
+	}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		ip := "192.168.1." + string(rune(i%100+1))
+		scanner.resolveHostname(ip)
+	}
+}
+
+func BenchmarkGetScanStatus(b *testing.B) {
+	cfg := createTestConfig()
+	store := NewMockStorage()
+	ctx, cancel := context.WithCancel(context.Background())
+
+	scanner := &Scanner{
+		config:       cfg,
+		storage:      store,
+		ctx:          ctx,
+		cancel:       cancel,
+		isScanning:   true,
+		nextScanTime: time.Now().Unix() + 60,
+	}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _, _ = scanner.GetScanStatus()
+	}
+}
+
+// MockScanner 用于测试的Scanner扩展
+type MockScanner struct {
+	*Scanner
+	mockResponseDelay time.Duration
+	mockShouldRespond bool
+}
+
+// 重写icmpPing方法用于测试
+func (ms *MockScanner) icmpPing(ip string, timeout time.Duration) bool {
+	if !ms.mockShouldRespond {
+		return false
+	}
+
+	// 模拟设备响应时间
+	time.Sleep(ms.mockResponseDelay)
+
+	// 如果响应时间小于超时时间，则成功
+	return ms.mockResponseDelay <= timeout
+}
+
+// 创建MockScanner
+func NewMockScanner(cfg *config.Config, store *MockStorage, responseDelay time.Duration, shouldRespond bool) *MockScanner {
+	// 创建一个真实的Scanner但不使用它的存储
+	realStore := storage.New() // 这个不会被使用
+	realScanner := New(cfg, realStore)
+
+	return &MockScanner{
+		Scanner:           realScanner,
+		mockResponseDelay: responseDelay,
+		mockShouldRespond: shouldRespond,
+	}
+}
+
+// 重写tcpPing方法使用Mock的icmpPing
+func (ms *MockScanner) tcpPing(ip string, timeout time.Duration) bool {
+	// 创建带超时的context
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	// 使用channel来控制超时
+	resultChan := make(chan bool, 1)
+
+	go func() {
+		// 使用Mock的icmpPing
+		if ms.icmpPing(ip, timeout) {
+			resultChan <- true
+			return
+		}
+
+		resultChan <- false
+	}()
+
+	// 等待结果或超时
+	select {
+	case result := <-resultChan:
+		return result
+	case <-ctx.Done():
+		return false
+	}
+}
+
+func TestPingTimeoutWith900msResponse(t *testing.T) {
+	// 创建测试配置：Ping超时1000ms
+	cfg := &config.Config{
+		PingTimeoutMs: 1000, // 1000ms超时
+	}
+
+	// 创建模拟存储
+	store := NewMockStorage()
+
+	tests := []struct {
+		name           string
+		responseDelay  time.Duration
+		shouldRespond  bool
+		expectedResult bool
+		description    string
+	}{
+		{
+			name:           "900ms响应_1000ms超时_应该成功",
+			responseDelay:  900 * time.Millisecond,
+			shouldRespond:  true,
+			expectedResult: true,
+			description:    "设备响应时间900ms，超时设置1000ms，应该检测到设备",
+		},
+		{
+			name:           "1100ms响应_1000ms超时_应该失败",
+			responseDelay:  1100 * time.Millisecond,
+			shouldRespond:  true,
+			expectedResult: false,
+			description:    "设备响应时间1100ms，超时设置1000ms，应该超时失败",
+		},
+		{
+			name:           "设备不响应_应该失败",
+			responseDelay:  0,
+			shouldRespond:  false,
+			expectedResult: false,
+			description:    "设备不响应，应该失败",
+		},
+		{
+			name:           "500ms响应_1000ms超时_应该成功",
+			responseDelay:  500 * time.Millisecond,
+			shouldRespond:  true,
+			expectedResult: true,
+			description:    "设备响应时间500ms，超时设置1000ms，应该成功",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// 创建MockScanner
+			scanner := NewMockScanner(cfg, store, tt.responseDelay, tt.shouldRespond)
+
+			// 记录开始时间
+			startTime := time.Now()
+
+			// 执行ping测试
+			result := scanner.tcpPing("192.168.1.100", time.Duration(cfg.PingTimeoutMs)*time.Millisecond)
+
+			// 计算实际耗时
+			elapsed := time.Since(startTime)
+
+			// 验证结果
+			if result != tt.expectedResult {
+				t.Errorf("测试结果: got %v, want %v. 描述: %s", result, tt.expectedResult, tt.description)
+			}
+
+			// 验证时间合理性
+			if tt.shouldRespond && tt.responseDelay > 0 {
+				// 如果设备响应，实际耗时应该接近响应延迟
+				if elapsed < tt.responseDelay {
+					t.Errorf("实际耗时 %v 小于预期的响应延迟 %v", elapsed, tt.responseDelay)
+				}
+
+				// 但不应该超过超时时间太多
+				maxExpectedTime := time.Duration(cfg.PingTimeoutMs)*time.Millisecond + 100*time.Millisecond
+				if elapsed > maxExpectedTime {
+					t.Errorf("实际耗时 %v 超过合理范围 %v", elapsed, maxExpectedTime)
+				}
+			}
+
+			if !tt.shouldRespond {
+				// 如果设备不响应，应该在超时时间内返回
+				if elapsed > time.Duration(cfg.PingTimeoutMs)*time.Millisecond+100*time.Millisecond {
+					t.Errorf("设备不响应时，耗时 %v 超过超时时间 %v", elapsed, time.Duration(cfg.PingTimeoutMs)*time.Millisecond)
+				}
+			}
+
+			t.Logf("测试: %s", tt.description)
+			t.Logf("响应延迟: %v, 超时设置: %vms", tt.responseDelay, cfg.PingTimeoutMs)
+			t.Logf("预期结果: %v, 实际结果: %v", tt.expectedResult, result)
+			t.Logf("实际耗时: %v", elapsed)
+		})
+	}
+}

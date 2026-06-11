@@ -1,0 +1,359 @@
+package scanner
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"net"
+	"os/exec"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"lanscan/internal/config"
+	"lanscan/internal/storage"
+	"lanscan/internal/telegram"
+	"lanscan/internal/vendor"
+)
+
+type Scanner struct {
+	config       *config.Config
+	storage      *storage.Storage
+	vendorDB     *vendor.VendorDB
+	dnsCache     map[string]string
+	dnsCacheTime map[string]time.Time
+	mutex        sync.RWMutex
+	ctx          context.Context
+	cancel       context.CancelFunc
+	isScanning   bool
+	nextScanTime int64
+	telegramBot  *telegram.TelegramBot
+}
+
+func New(cfg *config.Config, store *storage.Storage) *Scanner {
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &Scanner{
+		config:       cfg,
+		storage:      store,
+		vendorDB:     vendor.GetVendorDB(),
+		dnsCache:     make(map[string]string),
+		dnsCacheTime: make(map[string]time.Time),
+		ctx:          ctx,
+		cancel:       cancel,
+		isScanning:   false,
+		nextScanTime: time.Now().Unix() + int64(cfg.ScanIntervalSec),
+		telegramBot:  telegram.NewTelegramBot(cfg),
+	}
+	return s
+}
+
+func (s *Scanner) Start() {
+	// 加载MAC厂商数据�?	if err := s.vendorDB.LoadFromFile("data/nmap-mac-prefixes.txt"); err != nil {
+		log.Printf("Failed to load MAC vendor database: %v", err)
+	} else {
+		log.Printf("MAC vendor database loaded successfully")
+	}
+
+	ticker := time.NewTicker(time.Duration(s.config.ScanIntervalSec) * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-ticker.C:
+			s.scanNetwork(true) // 定时扫描，进行离线检�?		}
+	}
+}
+
+func (s *Scanner) ScanNow() {
+	s.scanNetwork(true) // 手动扫描，也进行离线检�?}
+
+func (s *Scanner) ScanWithOfflineCheck() {
+	s.scanNetwork(true) // 定时扫描，进行离线检�?}
+
+func (s *Scanner) scanNetwork(checkOffline bool) {
+	// 设置扫描状�?	s.isScanning = true
+
+	// 发送扫描开始事�?	s.storage.AddEvent("SCAN_START", "SYSTEM", "开始网络扫�?)
+	s.telegramBot.SendDeviceEvent("SCAN_START", "SYSTEM", "", "开始网络扫�?)
+
+	// 获取要扫描的网段列表
+	networks := s.getScanNetworks()
+	if len(networks) == 0 {
+		log.Printf("No networks to scan")
+		s.isScanning = false
+		return
+	}
+
+	log.Printf("Starting network scan for networks: %v", networks)
+
+	// 使用10个并发线程扫�?	sem := make(chan struct{}, 10)
+	var wg sync.WaitGroup
+	onlineCount := 0
+
+	for _, network := range networks {
+		ip, ipnet, err := net.ParseCIDR(network)
+		if err != nil {
+			log.Printf("Failed to parse CIDR %s: %v", network, err)
+			continue
+		}
+
+		// 计算/24网段
+		var baseIP net.IP
+		if ipnet.Mask.String() == "ffffffff" {
+			baseIP = ip
+		} else {
+			baseIP = ip.Mask(net.IPv4Mask(255, 255, 255, 0))
+		}
+
+		// 扫描该网段的所有IP
+		for i := 1; i <= 254; i++ {
+			wg.Add(1)
+			go func(targetIP net.IP) {
+				defer wg.Done()
+				sem <- struct{}{}        // 获取信号�?				defer func() { <-sem }() // 释放信号�?
+				if s.pingDevice(targetIP.String()) {
+					onlineCount++
+				}
+			}(func() net.IP {
+				targetIP := make(net.IP, len(baseIP))
+				copy(targetIP, baseIP)
+				targetIP[3] = byte(i)
+				return targetIP
+			}())
+		}
+	}
+
+	wg.Wait()
+
+	log.Printf("Network scan completed - %d devices responded this scan", onlineCount)
+
+	// 更新扫描状态和下次扫描时间
+	s.isScanning = false
+	s.nextScanTime = time.Now().Unix() + int64(s.config.ScanIntervalSec)
+
+	// 发送扫描结束事�?	s.storage.AddEvent("SCAN_END", "SYSTEM", fmt.Sprintf("网络扫描完成，发�?d个设�?, onlineCount))
+	s.telegramBot.SendDeviceEvent("SCAN_END", "SYSTEM", "", fmt.Sprintf("网络扫描完成，发�?d个设�?, onlineCount))
+
+	// 获取总设备数
+	allDevices := s.storage.GetDevices()
+	log.Printf("Total devices in storage: %d", len(allDevices))
+}
+
+func (s *Scanner) getScanNetworks() []string {
+	var scanNetworks []string
+
+	// 只扫描用户明确配置的网段
+	if len(s.config.ScanNetworks) > 0 {
+		for _, network := range s.config.ScanNetworks {
+			if !s.isExcluded(network) {
+				scanNetworks = append(scanNetworks, network)
+			}
+		}
+		return scanNetworks
+	}
+
+	// 如果没有配置扫描网段，则不扫描任何网�?	// 用户需要通过网络配置面板明确选择要扫描的网段
+	return scanNetworks
+}
+
+func (s *Scanner) isExcluded(network string) bool {
+	for _, excluded := range s.config.ExcludeNetworks {
+		if s.networksMatch(network, excluded) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Scanner) networksMatch(network, exclude string) bool {
+	// 简单的网段匹配，可以扩展为更复杂的逻辑
+	return network == exclude
+}
+
+func (s *Scanner) pingDevice(ip string) bool {
+	// 使用系统ping命令进行ICMP ping
+	var cmd *exec.Cmd
+	if runtime.GOOS == "windows" {
+		// 隐藏ping命令窗口
+		cmd = exec.Command("ping", "-n", "1", "-w", strconv.Itoa(s.config.PingTimeoutMs), ip)
+		// 设置隐藏窗口标志
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	} else {
+		cmd = exec.Command("ping", "-c", "1", "-W", strconv.Itoa(s.config.PingTimeoutMs), ip)
+	}
+
+	err := cmd.Run()
+	if err == nil {
+		// 设备在线，获取设备信�?		hostname := s.resolveHostname(ip)
+
+		// 检查设备是否已存在，如果存在且有MAC则不重新获取
+		existingDevice := s.storage.GetDevice(ip)
+		var mac string
+		if existingDevice != nil && existingDevice.MAC != "" {
+			// 设备已存在且有MAC，直接使�?			mac = existingDevice.MAC
+			log.Printf("Device %s (%s) is online - using cached MAC: %s", ip, hostname, mac)
+		} else {
+			// 新设备或无MAC，获取MAC地址
+			mac = s.getMACAddress(ip)
+			log.Printf("Device %s (%s) is online - fetched new MAC: %s", ip, hostname, mac)
+		}
+
+		vendor := s.lookupVendor(mac)
+
+		s.storage.UpdateDevice(ip, hostname, mac, vendor, true)
+
+		// 发送Telegram通知 - 设备上线
+		if existingDevice == nil {
+			// 新设�?			s.telegramBot.SendDeviceEvent("NEW_DEVICE", ip, hostname, fmt.Sprintf("发现新设�?%s (%s)", hostname, ip))
+			# System notification("新设备发�?, fmt.Sprintf("%s (%s) 已上�?, hostname, ip))
+		} else if !existingDevice.Online {
+			// 设备重新上线
+			s.telegramBot.SendDeviceEvent("ONLINE", ip, hostname, fmt.Sprintf("设备 %s (%s) 重新上线", hostname, ip))
+			# System notification("设备上线", fmt.Sprintf("%s (%s) 已重新上�?, hostname, ip))
+		}
+
+		return true
+	} else {
+		// 设备离线，启动异步重�?		existingDevice := s.storage.GetDevice(ip)
+		if existingDevice != nil && existingDevice.Online {
+			log.Printf("Device %s (%s) ping failed, starting async 3-retry check", ip, existingDevice.Hostname)
+
+			// 异步重试，不阻塞主扫�?			go func() {
+				for retry := 1; retry <= 3; retry++ {
+					time.Sleep(time.Duration(s.config.OfflineRetryInterval) * time.Second)
+
+					retryCmd := exec.Command("ping", "-n", "1", "-w", strconv.Itoa(s.config.PingTimeoutMs), ip)
+					// 隐藏重试ping命令窗口
+					retryCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+					retryErr := retryCmd.Run()
+
+					if retryErr == nil {
+						// 重试成功，设备在�?						log.Printf("Device %s (%s) responded to async retry %d/3", ip, existingDevice.Hostname, retry)
+						s.storage.UpdateDevice(ip, existingDevice.Hostname, existingDevice.MAC, existingDevice.Vendor, true)
+						s.storage.AddEvent("INFO", ip, fmt.Sprintf("Device %s (%s) responded to async retry %d/3", existingDevice.Hostname, ip, retry))
+						return
+					} else {
+						log.Printf("Device %s (%s) async retry %d/3 failed", ip, existingDevice.Hostname, retry)
+						s.storage.AddEvent("INFO", ip, fmt.Sprintf("Device %s (%s) async retry %d/3 failed", existingDevice.Hostname, ip, retry))
+					}
+				}
+
+				// 3次重试都失败，标记为离线
+				log.Printf("Device %s (%s) failed all 3 async retries, marking offline", ip, existingDevice.Hostname)
+				s.storage.UpdateDevice(ip, existingDevice.Hostname, existingDevice.MAC, existingDevice.Vendor, false)
+				s.storage.AddEvent("OFFLINE", ip, fmt.Sprintf("Device %s (%s) went offline after 3 failed async retries", existingDevice.Hostname, ip))
+
+				// 发送Telegram通知 - 设备离线
+				s.telegramBot.SendDeviceEvent("OFFLINE", ip, existingDevice.Hostname, fmt.Sprintf("设备 %s (%s) 已离�?, existingDevice.Hostname, ip))
+			}()
+
+			return false
+		}
+		return false
+	}
+}
+
+func (s *Scanner) resolveHostname(ip string) string {
+	s.mutex.RLock()
+	if hostname, cached := s.dnsCache[ip]; cached {
+		if time.Since(s.dnsCacheTime[ip]) < time.Duration(s.config.DNSCacheMin)*time.Minute {
+			s.mutex.RUnlock()
+			return hostname
+		}
+	}
+	s.mutex.RUnlock()
+
+	names, err := net.LookupAddr(ip)
+	if err != nil || len(names) == 0 {
+		return ""
+	}
+
+	hostname := names[0]
+	if len(hostname) > 0 && hostname[len(hostname)-1] == '.' {
+		hostname = hostname[:len(hostname)-1]
+	}
+
+	s.mutex.Lock()
+	s.dnsCache[ip] = hostname
+	s.dnsCacheTime[ip] = time.Now()
+	s.mutex.Unlock()
+
+	return hostname
+}
+
+func (s *Scanner) getMACAddress(ip string) string {
+	// 使用ARP表获取MAC地址
+	if runtime.GOOS == "windows" {
+		// 先ping一下确保ARP表中有该IP
+		pingCmd := exec.Command("ping", "-n", "1", "-w", "100", ip)
+		pingCmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+		pingCmd.Run()
+
+		// 等待一下让ARP表更�?		time.Sleep(100 * time.Millisecond)
+
+		// 查询ARP�?		cmd := exec.Command("arp", "-a", ip)
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+		output, err := cmd.Output()
+		if err != nil {
+			log.Printf("Scanner: ARP query failed for %s: %v", ip, err)
+			return ""
+		}
+
+		log.Printf("Scanner: ARP output for %s: %s", ip, string(output))
+
+		// 解析ARP输出
+		lines := strings.Split(string(output), "\n")
+		for _, line := range lines {
+			if strings.Contains(line, ip) {
+				fields := strings.Fields(line)
+				log.Printf("Scanner: ARP line fields for %s: %v", ip, fields)
+
+				for _, field := range fields {
+					// 查找MAC地址格式：xx-xx-xx-xx-xx (5�?) �?xx:xx:xx:xx:xx (5�?)
+					if len(field) == 17 && (strings.Count(field, "-") == 5 || strings.Count(field, ":") == 5) {
+						mac := strings.ReplaceAll(field, "-", ":")
+						mac = strings.ToUpper(mac)
+						log.Printf("Scanner: Found MAC for %s: %s", ip, mac)
+						return mac
+					}
+				}
+			}
+		}
+		log.Printf("Scanner: MAC not found for %s in ARP table", ip)
+	} else {
+		// Linux/macOS逻辑可以在这里添�?	}
+	return ""
+}
+
+func (s *Scanner) lookupVendor(mac string) string {
+	if mac == "" {
+		return ""
+	}
+	return s.vendorDB.Lookup(mac)
+}
+
+func (s *Scanner) Stop() {
+	s.cancel()
+}
+
+func (s *Scanner) GetScanStatus() (bool, int64, int) {
+	s.mutex.RLock()
+	defer s.mutex.RUnlock()
+	return s.isScanning, s.nextScanTime, s.config.ScanIntervalSec
+}
+
+func (s *Scanner) UpdateNetworksConfig(scanNetworks, excludeNetworks []string) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	// 更新内存中的配置（不写入文件�?	s.config.ScanNetworks = scanNetworks
+	s.config.ExcludeNetworks = excludeNetworks
+
+	log.Printf("Scanner: Networks config updated in memory - scan: %v, exclude: %v",
+		scanNetworks, excludeNetworks)
+}

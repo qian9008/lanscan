@@ -1,0 +1,9 @@
+Package: lanscan
+Version: 1.0.0
+Depends: 
+Provides: lanscan
+Section: net
+Architecture: aarch64_cortex-a53
+Maintainer: LAN Scanner Team
+Description: A fast LAN network scanner with web interface for OpenWrt
+Source: https://github.com/lanscan

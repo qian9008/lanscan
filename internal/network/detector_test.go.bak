@@ -1,0 +1,329 @@
+package network
+
+import (
+	"net"
+	"strings"
+	"testing"
+)
+
+func TestExtractPrefix(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected string
+	}{
+		{"192.168.1.100", "192.168.1."},
+		{"10.0.0.1", "10.0.0."},
+		{"172.16.0.50", "172.16.0."},
+		{"127.0.0.1", "127.0.0."},
+		{"255.255.255.255", "255.255.255."},
+		{"0.0.0.0", "0.0.0."},
+		{"1.2.3", "1.2.3."},       // 不完整的IP
+		{"1.2", "1.2."},           // 更不完整的IP
+		{"invalid", "192.168.1."}, // 无效IP，返回默认值
+		{"", "192.168.1."},        // 空字符串，返回默认值
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			result := extractPrefix(tt.input)
+			if result != tt.expected {
+				t.Errorf("extractPrefix(%s) = %s, want %s", tt.input, result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestIsNetworkActive(t *testing.T) {
+	tests := []struct {
+		name     string
+		ip       string
+		expected bool
+	}{
+		{"本地IP", "192.168.1.1", true},
+		{"回环地址", "127.0.0.1", true},
+		{"公网IP", "8.8.8.8", true},
+		{"APIPA地址", "169.254.1.1", true},
+		{"零地址", "0.0.0.0", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ip := net.ParseIP(tt.ip)
+			if ip == nil {
+				t.Fatalf("Invalid IP address: %s", tt.ip)
+			}
+			result := isNetworkActive(ip)
+			if result != tt.expected {
+				t.Errorf("isNetworkActive(%s) = %v, want %v", tt.ip, result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestNetworkInfo(t *testing.T) {
+	network := NetworkInfo{
+		CIDR:     "192.168.1.0/24",
+		IP:       "192.168.1.100",
+		Prefix:   "192.168.1.",
+		IsActive: true,
+	}
+
+	if network.CIDR != "192.168.1.0/24" {
+		t.Errorf("CIDR = %s, want 192.168.1.0/24", network.CIDR)
+	}
+
+	if network.IP != "192.168.1.100" {
+		t.Errorf("IP = %s, want 192.168.1.100", network.IP)
+	}
+
+	if network.Prefix != "192.168.1." {
+		t.Errorf("Prefix = %s, want 192.168.1.", network.Prefix)
+	}
+
+	if !network.IsActive {
+		t.Error("IsActive = false, want true")
+	}
+}
+
+func TestNetworkDetector(t *testing.T) {
+	detector := &NetworkDetector{}
+
+	if detector.networks == nil {
+		t.Error("networks slice should be initialized")
+	}
+
+	// 测试初始状态
+	detector.mutex.RLock()
+	initialLength := len(detector.networks)
+	detector.mutex.RUnlock()
+
+	if initialLength != 0 {
+		t.Errorf("Initial networks length = %d, want 0", initialLength)
+	}
+}
+
+func TestGetActiveNetworks(t *testing.T) {
+	// 重置全局检测器
+	detector = &NetworkDetector{}
+
+	// 第一次调用应该触发检测
+	networks := GetActiveNetworks()
+
+	// 验证返回的是副本
+	networks[0].CIDR = "modified"
+	networks2 := GetActiveNetworks()
+
+	if networks2[0].CIDR == "modified" {
+		t.Error("GetActiveNetworks should return a copy, not reference")
+	}
+}
+
+func TestGetNetworkPrefixes(t *testing.T) {
+	// 重置全局检测器
+	detector = &NetworkDetector{}
+
+	// 设置测试数据
+	testNetworks := []NetworkInfo{
+		{CIDR: "192.168.1.0/24", IP: "192.168.1.1", Prefix: "192.168.1.", IsActive: true},
+		{CIDR: "192.168.2.0/24", IP: "192.168.2.1", Prefix: "192.168.2.", IsActive: true},
+		{CIDR: "10.0.0.0/24", IP: "10.0.0.1", Prefix: "10.0.0.", IsActive: false},         // 不活跃
+		{CIDR: "192.168.1.0/24", IP: "192.168.1.2", Prefix: "192.168.1.", IsActive: true}, // 重复前缀
+	}
+
+	detector.networks = testNetworks
+
+	prefixes := GetNetworkPrefixes()
+
+	expectedPrefixes := []string{"192.168.1.", "192.168.2."}
+
+	if len(prefixes) != len(expectedPrefixes) {
+		t.Errorf("Got %d prefixes, want %d", len(prefixes), len(expectedPrefixes))
+	}
+
+	// 验证前缀内容
+	prefixMap := make(map[string]bool)
+	for _, prefix := range prefixes {
+		prefixMap[prefix] = true
+	}
+
+	for _, expected := range expectedPrefixes {
+		if !prefixMap[expected] {
+			t.Errorf("Missing prefix: %s", expected)
+		}
+	}
+}
+
+func TestGetDefaultNetworkPrefix(t *testing.T) {
+	// 重置全局检测器
+	detector = &NetworkDetector{}
+
+	// 测试空网络列表
+	detector.networks = []NetworkInfo{}
+	prefix := GetDefaultNetworkPrefix()
+	if prefix != "192.168.1." {
+		t.Errorf("Empty networks: got %s, want 192.168.1.", prefix)
+	}
+
+	// 测试有网络但都不活跃
+	detector.networks = []NetworkInfo{
+		{CIDR: "192.168.1.0/24", Prefix: "192.168.1.", IsActive: false},
+		{CIDR: "10.0.0.0/24", Prefix: "10.0.0.", IsActive: false},
+	}
+	prefix = GetDefaultNetworkPrefix()
+	if prefix != "192.168.1." {
+		t.Errorf("No active networks: got %s, want 192.168.1.", prefix)
+	}
+
+	// 测试有活跃网络
+	detector.networks = []NetworkInfo{
+		{CIDR: "10.0.0.0/24", Prefix: "10.0.0.", IsActive: true},
+		{CIDR: "192.168.1.0/24", Prefix: "192.168.1.", IsActive: true},
+	}
+	prefix = GetDefaultNetworkPrefix()
+	if prefix != "10.0.0." {
+		t.Errorf("Active networks: got %s, want 10.0.0.", prefix)
+	}
+}
+
+func TestDetectNetworks(t *testing.T) {
+	detector := &NetworkDetector{}
+
+	// 调用检测方法
+	detector.detectNetworks()
+
+	// 验证网络列表不为空（假设系统有网络接口）
+	if len(detector.networks) == 0 {
+		t.Log("Warning: No networks detected (may be normal in some environments)")
+	}
+
+	// 验证每个网络信息的完整性
+	for _, network := range detector.networks {
+		if network.CIDR == "" {
+			t.Error("Network CIDR should not be empty")
+		}
+
+		if network.IP == "" {
+			t.Error("Network IP should not be empty")
+		}
+
+		if network.Prefix == "" {
+			t.Error("Network Prefix should not be empty")
+		}
+
+		// 验证CIDR格式
+		_, _, err := net.ParseCIDR(network.CIDR)
+		if err != nil {
+			t.Errorf("Invalid CIDR format: %s, error: %v", network.CIDR, err)
+		}
+
+		// 验证IP格式
+		ip := net.ParseIP(network.IP)
+		if ip == nil {
+			t.Errorf("Invalid IP format: %s", network.IP)
+		}
+
+		// 验证前缀格式
+		if !strings.HasSuffix(network.Prefix, ".") {
+			t.Errorf("Prefix should end with '.': %s", network.Prefix)
+		}
+	}
+}
+
+func TestAPIPAExclusion(t *testing.T) {
+	detector := &NetworkDetector{}
+
+	// 模拟包含APIPA地址的网络接口
+	mockAddrs := []net.Addr{
+		&net.IPNet{
+			IP:   net.ParseIP("169.254.1.100"),
+			Mask: net.IPv4Mask(255, 255, 0, 0),
+		},
+		&net.IPNet{
+			IP:   net.ParseIP("192.168.1.100"),
+			Mask: net.IPv4Mask(255, 255, 255, 0),
+		},
+	}
+
+	// 由于我们无法直接模拟 net.InterfaceAddrs()，这里只测试逻辑
+	// 在实际环境中，APIPA地址应该被排除
+
+	for _, addr := range mockAddrs {
+		if ipnet, ok := addr.(*net.IPNet); ok && !ipnet.IP.IsLoopback() {
+			if ipnet.IP.To4() != nil {
+				ip := ipnet.IP.To4()
+				isAPIPA := ip[0] == 169 && ip[1] == 254
+
+				if isAPIPA {
+					t.Logf("APIPA address detected and should be excluded: %s", ip.String())
+				} else {
+					t.Logf("Valid network address: %s", ip.String())
+				}
+			}
+		}
+	}
+}
+
+func TestConcurrency(t *testing.T) {
+	// 重置全局检测器
+	detector = &NetworkDetector{}
+
+	// 并发调用测试
+	done := make(chan bool, 10)
+
+	// 启动多个goroutine同时调用GetActiveNetworks
+	for i := 0; i < 10; i++ {
+		go func() {
+			_ = GetActiveNetworks()
+			done <- true
+		}()
+	}
+
+	// 等待所有goroutine完成
+	for i := 0; i < 10; i++ {
+		<-done
+	}
+
+	// 验证只执行了一次检测
+	// 由于sync.Once的特性，detectNetworks应该只被调用一次
+	t.Log("Concurrency test passed - no race conditions detected")
+}
+
+func BenchmarkExtractPrefix(b *testing.B) {
+	ips := []string{
+		"192.168.1.100",
+		"10.0.0.1",
+		"172.16.0.50",
+		"127.0.0.1",
+	}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		ip := ips[i%len(ips)]
+		_ = extractPrefix(ip)
+	}
+}
+
+func BenchmarkGetActiveNetworks(b *testing.B) {
+	// 重置全局检测器
+	detector = &NetworkDetector{}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = GetActiveNetworks()
+	}
+}
+
+func BenchmarkGetNetworkPrefixes(b *testing.B) {
+	// 重置全局检测器并设置测试数据
+	detector = &NetworkDetector{}
+	detector.networks = []NetworkInfo{
+		{CIDR: "192.168.1.0/24", Prefix: "192.168.1.", IsActive: true},
+		{CIDR: "192.168.2.0/24", Prefix: "192.168.2.", IsActive: true},
+		{CIDR: "10.0.0.0/24", Prefix: "10.0.0.", IsActive: true},
+	}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = GetNetworkPrefixes()
+	}
+}

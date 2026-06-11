@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .header {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .header-left h1 {
+            color: #2c3e50;
+            font-size: 24px;
+            margin: 0;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 10px 15px;
+            border-radius: 6px;
+            background: #f8f9fa;
+        }
+
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-top: 4px;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .stat-online {
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+
+        .stat-offline {
+            background: #fadbd8;
+            color: #e74c3c;
+        }
+
+        .stat-scan {
+            background: #e8f4f8;
+            color: #3498db;
+        }
+
+        .stat-scan.scanning {
+            background: #fdeaa7;
+            color: #e67e22;
+            animation: pulse 1.5s infinite;
+        }
+
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .btn:hover {
+            background: #2980b9;
+        }
+
+        .btn.secondary {
+            background: #95a5a6;
+        }
+
+        .btn.secondary:hover {
+            background: #7f8c8d;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background: #34495e;
+            color: white;
+            padding: 15px;
+            font-weight: bold;
+        }
+
+        .panel-content {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .devices-panel .panel-content {
+            max-height: 800px; /* 设备列表高度翻倍，减少滚动 */
+        }
+
+        .devices-panel {
+            min-height: 600px; /* 增加最小高度以匹配新的最大高度 */
+        }
+
+        .events-panel {
+            min-height: 250px;
+        }
+
+        .devices-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .devices-table th,
+        .devices-table td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid #ecf0f1;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.4;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .devices-table th:nth-child(1), /* 序号 */
+        .devices-table td:nth-child(1) {
+            width: 50px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .devices-table th:nth-child(2), /* IP地址 */
+        .devices-table td:nth-child(2) {
+            width: 120px;
+            text-align: center;
+        }
+
+        .devices-table th:nth-child(3), /* 主机名 */
+        .devices-table td:nth-child(3) {
+            width: 180px;
+            max-width: 180px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .devices-table th:nth-child(4), /* 别名 */
+        .devices-table td:nth-child(4) {
+            width: 150px;
+        }
+
+        .devices-table th:nth-child(5), /* MAC地址 */
+        .devices-table td:nth-child(5) {
+            width: 140px;
+            text-align: center;
+            font-family: monospace;
+        }
+
+        .devices-table th:nth-child(6), /* 厂商 */
+        .devices-table td:nth-child(6) {
+            width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .devices-table th:nth-child(7), /* 状态 */
+        .devices-table td:nth-child(7) {
+            width: 80px;
+            text-align: center;
+        }
+
+        .devices-table th:nth-child(8), /* 最后上线时间 */
+        .devices-table td:nth-child(8) {
+            width: 140px;
+            text-align: center;
+        }
+
+        .devices-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #2c3e50;
+            font-size: 13px;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+        }
+
+        .devices-table th:hover {
+            background: #e9ecef;
+        }
+
+        .sort-indicator {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        .sort-indicator.active {
+            color: #3498db;
+        }
+
+        .status-online {
+            color: #27ae60;
+            font-weight: bold;
+        }
+
+        .status-offline {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .events-log {
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .event {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-radius: 3px;
+        }
+
+        .event-online {
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+
+        .event-offline {
+            background: #fadbd8;
+            color: #e74c3c;
+        }
+
+        .event-info {
+            background: #e8f4f8;
+            color: #3498db;
+        }
+
+        .config-panel {
+            grid-column: 1 / -1;
+        }
+
+        .config-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            padding: 20px;
+        }
+
+        .config-group {
+            margin-bottom: 15px;
+        }
+
+        .config-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .config-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .network-list {
+            max-height: 150px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 5px;
+            margin-bottom: 10px;
+        }
+
+        .network-item {
+            display: flex;
+            align-items: center;
+            padding: 5px;
+            margin-bottom: 3px;
+            background: #f8f9fa;
+            border-radius: 3px;
+        }
+
+        .network-item input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        .network-item label {
+            flex: 1;
+            margin: 0;
+            font-weight: normal;
+        }
+
+        .network-item button {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-left: 5px;
+        }
+
+        .network-item button:hover {
+            background: #c0392b;
+        }
+
+        .network-list {
+            max-height: 150px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 5px;
+            margin-bottom: 10px;
+        }
+
+        .network-item {
+            display: flex;
+            align-items: center;
+            padding: 5px;
+            margin-bottom: 3px;
+            background: #f8f9fa;
+            border-radius: 3px;
+        }
+
+        .network-item input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        .network-item label {
+            flex: 1;
+            margin: 0;
+            font-weight: normal;
+        }
+
+        .network-item button {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-left: 5px;
+        }
+
+        .network-item button:hover {
+            background: #c0392b;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .timestamp {
+            color: #7f8c8d;
+            font-size: 11px;
+        }
+
+        /* 模态弹窗样式 */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            margin: 3% auto;
+            padding: 0;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 85vh;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            background: #34495e;
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .close {
+            color: #aaa;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        .close:hover {
+            color: white;
+        }
+
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        /* 配置表单优化布局 */
+        .config-modal-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            max-width: 100%;
+        }
+
+        .config-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+        }
+
+        .config-section h4 {
+            margin: 0 0 15px 0;
+            color: #2c3e50;
+            font-size: 16px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+        }
+
+        .config-group {
+            margin-bottom: 15px;
+        }
+
+        .config-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .config-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #2c3e50;
+            font-size: 14px;
+        }
+
+        .config-group input,
+        .config-group select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+
+        .config-group input:focus,
+        .config-group select:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        }
+
+        .modal-actions {
+            padding: 15px 20px;
+            border-top: 1px solid #e9ecef;
+            background: #f8f9fa;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        /* 网络配置特殊样式 */
+        .network-config-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+            margin-bottom: 20px;
+        }
+
+        .network-config-section h4 {
+            margin: 0 0 15px 0;
+            color: #2c3e50;
+            font-size: 16px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+        }
+
+        .network-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 8px;
+            margin-bottom: 10px;
+            background: white;
+        }
+
+        .network-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            margin-bottom: 5px;
+            background: #f8f9fa;
+            border-radius: 3px;
+            border: 1px solid #e9ecef;
+        }
+
+        .network-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .network-item input[type="checkbox"] {
+            margin-right: 10px;
+        }
+
+        .network-item label {
+            flex: 1;
+            margin: 0;
+            font-weight: normal;
+            font-size: 14px;
+        }
+
+        .network-item button {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 3px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-left: 8px;
+            transition: background 0.3s;
+        }
+
+        .network-item button:hover {
+            background: #c0392b;
+        }
+
+        .add-network-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .add-network-btn:hover {
+            background: #219a52;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                align-items: stretch;
+            }
+
+            .header-left {
+                flex-direction: column;
+                gap: 10px;
+                align-items: stretch;
+            }
+
+            .actions {
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+
+            .stats {
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+            
+            .modal-content {
+                width: 95%;
+                margin: 2% auto;
+                max-height: 90vh;
+            }
+            
+            .config-modal-form {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+            
+            .modal-actions {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .modal-actions .btn {
+                width: 100%;
+            }
+        }
+
+        .ping-logs {
+            margin-top: 20px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #f8f9fa;
+        }
+
+        .ping-logs h4 {
+            margin: 0 0 10px 0;
+            padding: 10px;
+            background: #e9ecef;
+            border-bottom: 1px solid #ddd;
+            font-size: 14px;
+        }
+
+        #pingTestLogContent {
+            padding: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .ping-log-entry {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-radius: 3px;
+        }
+
+        .ping-success {
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+
+        .ping-failure {
+            background: #fadbd8;
+            color: #e74c3c;
+        }
+
+        .ping-summary {
+            margin-top: 15px;
+            padding: 10px;
+            background: #e8f4f8;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1>LAN Scanner</h1>
+                <div class="actions">
+                    <button class="btn" onclick="scanNow()">立即扫描</button>
+                    <button class="btn secondary" onclick="showPingTestDialog()">手动测试</button>
+                    <button class="btn secondary" onclick="toggleConfig()">配置设置</button>
+                    <button class="btn secondary" onclick="toggleNetworkConfig()">网络配置</button>
+                </div>
+            </div>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-number" id="totalDevices">0</div>
+                    <div class="stat-label">总设备</div>
+                </div>
+                <div class="stat-item stat-online">
+                    <div class="stat-number" id="onlineDevices">0</div>
+                    <div class="stat-label">在线</div>
+                </div>
+                <div class="stat-item stat-offline">
+                    <div class="stat-number" id="offlineDevices">0</div>
+                    <div class="stat-label">离线</div>
+                </div>
+                <div class="stat-item stat-scan">
+                    <div class="stat-number" id="scanStatus">等待中</div>
+                    <div class="stat-label">扫描状态</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="panel devices-panel">
+                <div class="panel-header">设备列表</div>
+                <div class="panel-content">
+                    <table class="devices-table" id="devicesTable">
+                        <thead>
+                            <tr>
+                                <th>序号</th>
+                                <th onclick="sortDevices('ip')">
+                                    IP地址
+                                    <span class="sort-indicator" data-column="ip"></span>
+                                </th>
+                                <th>主机名</th>
+                                <th>别名</th>
+                                <th>MAC地址</th>
+                                <th>厂商</th>
+                                <th>状态</th>
+                                <th onclick="sortDevices('last_seen')">
+                                    最后上线时间
+                                    <span class="sort-indicator" data-column="last_seen"></span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="devicesBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel events-panel">
+                <div class="panel-header">事件日志</div>
+                <div class="panel-content">
+                    <div class="events-log" id="eventsLog">
+                    </div>
+                </div>
+            </div>
+
+                    </div>
+    </div>
+
+    <!-- 配置设置弹窗 -->
+    <div id="configModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>配置设置</h3>
+                <span class="close" onclick="closeConfigDialog()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="config-modal-form">
+                    <div class="config-section">
+                        <h4>基本设置</h4>
+                        <div class="config-group">
+                            <label>监听地址:</label>
+                            <input type="text" id="bindAddr">
+                        </div>
+                        <div class="config-group">
+                            <label>端口:</label>
+                            <input type="number" id="port">
+                        </div>
+                        <div class="config-group">
+                            <label>扫描间隔(秒):</label>
+                            <input type="number" id="scanIntervalSec">
+                        </div>
+                    </div>
+                    
+                    <div class="config-section">
+                        <h4>Ping设置</h4>
+                        <div class="config-group">
+                            <label>Ping超时(毫秒):</label>
+                            <input type="number" id="pingTimeoutMs">
+                        </div>
+                        <div class="config-group">
+                            <label>离线重试次数:</label>
+                            <input type="number" id="offlineRetryCount">
+                        </div>
+                        <div class="config-group">
+                            <label>重试间隔(秒):</label>
+                            <input type="number" id="offlineRetryInterval">
+                        </div>
+                        <div class="config-group">
+                            <label>DNS缓存(分钟):</label>
+                            <input type="number" id="dnsCacheMin">
+                        </div>
+                    </div>
+                    
+                    <div class="config-section">
+                        <h4>Telegram推送</h4>
+                        <div class="config-group">
+                            <label>Telegram推送:</label>
+                            <select id="telegramEnabled">
+                                <option value="false">禁用</option>
+                                <option value="true">启用</option>
+                            </select>
+                        </div>
+                        <div class="config-group">
+                            <label>Telegram Bot Token:</label>
+                            <input type="text" id="telegramBotToken" placeholder="请输入Bot Token">
+                        </div>
+                        <div class="config-group">
+                            <label>Telegram Chat ID:</label>
+                            <input type="text" id="telegramChatID" placeholder="请输入Chat ID">
+                        </div>
+                        <div class="config-group">
+                            <button type="button" onclick="testTelegramNotification()" style="background: #0088cc; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; width: 100%;">
+                                🧪 测试推送
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="config-section">
+                        <h4>代理设置</h4>
+                        <div class="config-group">
+                            <label>使用代理:</label>
+                            <select id="proxyEnabled">
+                                <option value="false">禁用</option>
+                                <option value="true">启用</option>
+                            </select>
+                        </div>
+                        <div class="config-group">
+                            <label>代理地址:</label>
+                            <input type="text" id="proxyHost" placeholder="例如: 127.0.0.1">
+                        </div>
+                        <div class="config-group">
+                            <label>代理端口:</label>
+                            <input type="number" id="proxyPort" placeholder="例如: 1080">
+                        </div>
+                        <div class="config-group">
+                            <label>代理用户名:</label>
+                            <input type="text" id="proxyUsername" placeholder="可选">
+                        </div>
+                        <div class="config-group">
+                            <label>代理密码:</label>
+                            <input type="password" id="proxyPassword" placeholder="可选">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn" onclick="saveConfig()">保存配置</button>
+                <button class="btn secondary" onclick="closeConfigDialog()">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 网络配置弹窗 -->
+    <div id="networkConfigModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>网络配置</h3>
+                <span class="close" onclick="closeNetworkConfigDialog()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="network-config-section">
+                    <h4>识别到的网段</h4>
+                    <div id="availableNetworks" class="network-list">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="network-config-section">
+                    <h4>扫描网段</h4>
+                    <div id="scanNetworks" class="network-list">
+                        <!-- 动态生成 -->
+                    </div>
+                    <button type="button" class="add-network-btn" onclick="addScanNetwork()">添加网段</button>
+                </div>
+                
+                <div class="network-config-section">
+                    <h4>排除网段</h4>
+                    <div id="excludeNetworks" class="network-list">
+                        <!-- 动态生成 -->
+                    </div>
+                    <button type="button" class="add-network-btn" onclick="addExcludeNetwork()">添加排除网段</button>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn" onclick="saveNetworkConfig()">保存网络配置</button>
+                <button class="btn secondary" onclick="closeNetworkConfigDialog()">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ping测试弹窗 -->
+    <div id="pingTestModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Ping测试</h3>
+                <span class="close" onclick="closePingTestDialog()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="config-group">
+                    <label>IP地址:</label>
+                    <input type="text" id="pingTestIP" placeholder="例如: 192.168.1.1">
+                </div>
+                <div class="config-group">
+                    <label>测试次数:</label>
+                    <input type="number" id="pingTestCount" value="4" min="1" max="100">
+                </div>
+                <div class="config-group">
+                    <button class="btn" onclick="startPingTest()">开始测试</button>
+                    <button class="btn secondary" onclick="closePingTestDialog()">取消</button>
+                </div>
+                <div class="ping-logs" id="pingTestLogs" style="display: none;">
+                    <h4>测试日志:</h4>
+                    <div id="pingTestLogContent"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let eventSource;
+        let countdownInterval;
+        let scanIntervalSec = 300; // 默认5分钟
+        let nextScanTime = 0; // 下次扫描的固定时间点
+        let isScanning = false;
+        let availableNetworks = [];
+        let scanNetworks = [];
+        let excludeNetworks = [];
+        let currentSortColumn = 'ip';
+        let currentSortOrder = 'asc';
+        let events = []; // 添加事件数组管理，防止内存泄漏
+        let deviceRefreshTimeout = null; // 设备刷新防抖动标识
+
+        function init() {
+            console.log('UI: Initializing...');
+            loadDevices();
+            loadEvents();
+            startEventStream();
+            
+            // 先加载可用网络，再加载配置
+            fetch('/api/networks')
+                .then(response => response.json())
+                .then(data => {
+                    availableNetworks = data.available_networks || [];
+                    console.log('Available networks loaded:', availableNetworks);
+                    
+                    // 然后加载配置（会应用默认选择）
+                    return loadConfig();
+                })
+                .then(() => {
+                    console.log('Config loaded, loading scan status...');
+                    return loadScanStatus();
+                })
+                .then(() => {
+                    startCountdown();
+                    // 初始化排序指示器
+                    updateSortIndicators();
+                })
+                .catch(error => console.error('Error during initialization:', error));
+        }
+
+        function loadDevices() {
+            console.log('UI: Loading devices...');
+            fetch('/api/devices')
+                .then(response => {
+                    console.log('UI: Response status:', response.status);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('UI: Received device data:', data);
+                    console.log('UI: Devices array:', data.devices);
+                    console.log('UI: Devices count:', data.devices ? data.devices.length : 0);
+                    
+                    if (data.devices && Array.isArray(data.devices)) {
+                        updateDevicesTable(data.devices);
+                        updateStats(data);
+                    } else {
+                        console.error('UI: Invalid devices data format');
+                    }
+                })
+                .catch(error => {
+                    console.error('UI: Error loading devices:', error);
+                });
+        }
+
+        function updateStats(data) {
+            document.getElementById('totalDevices').textContent = data.total_count || 0;
+            document.getElementById('onlineDevices').textContent = data.online_count || 0;
+            document.getElementById('offlineDevices').textContent = data.offline_count || 0;
+        }
+
+        function loadEvents() {
+            fetch('/api/events')
+                .then(response => response.json())
+                .then(data => {
+                    // 管理事件数组，限制大小防止内存泄漏
+                    events = data.events || [];
+                    if (events.length > 200) {
+                        events = events.slice(0, 200);
+                    }
+                    updateEventsLog(events);
+                })
+                .catch(error => console.error('Error loading events:', error));
+        }
+
+        function startEventStream() {
+            // 关闭已存在的EventSource连接
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+            
+            eventSource = new EventSource('/api/events/stream');
+            
+            eventSource.onmessage = function(event) {
+                const eventData = JSON.parse(event.data);
+                
+                // 管理事件数组，限制大小防止内存泄漏
+                events.unshift(eventData);
+                if (events.length > 200) {
+                    events = events.slice(0, 200);
+                }
+                
+                addEventToLog(eventData);
+                
+                // 处理扫描状态事件
+                if (eventData.type === 'SCAN_START') {
+                    isScanning = true;
+                    updateScanStatus('正在扫描', true);
+                } else if (eventData.type === 'SCAN_END') {
+                    isScanning = false;
+                    // 设置下次扫描的固定时间点（当前时间 + 间隔）
+                    nextScanTime = Date.now() + (scanIntervalSec * 1000);
+                    updateScanStatus('扫描完成', false);
+                    setTimeout(() => startCountdown(), 1000);
+                }
+                
+                // 如果是设备状态变化事件，使用防抖动机制刷新设备列表
+                if (eventData.type === 'ONLINE' || eventData.type === 'OFFLINE') {
+                    // 取消之前的延迟请求
+                    if (deviceRefreshTimeout) {
+                        clearTimeout(deviceRefreshTimeout);
+                    }
+                    
+                    // 设置新的延迟请求（防抖动）
+                    deviceRefreshTimeout = setTimeout(() => {
+                        console.log('UI: Debounced device refresh triggered');
+                        loadDevices();
+                        deviceRefreshTimeout = null;
+                    }, 1000);
+                }
+            };
+
+            eventSource.onerror = function(error) {
+                console.error('EventStream error:', error);
+                // 关闭当前连接
+                if (eventSource) {
+                    eventSource.close();
+                    eventSource = null;
+                }
+                // 5秒后重连
+                setTimeout(startEventStream, 5000);
+            };
+        }
+
+        function updateDevicesTable(devices) {
+            console.log('UI: updateDevicesTable called with:', devices);
+            const tbody = document.getElementById('devicesBody');
+            if (!tbody) {
+                console.error('UI: devicesBody element not found');
+                return;
+            }
+            
+            // 检查设备数量是否变化，避免不必要的DOM重建
+            const currentRowCount = tbody.children.length;
+            const newDeviceCount = Array.isArray(devices) ? devices.length : 0;
+            
+            if (newDeviceCount === 0) {
+                if (currentRowCount > 0) {
+                    tbody.innerHTML = '';
+                }
+                return;
+            }
+            
+            if (!Array.isArray(devices)) {
+                console.error('UI: devices is not an array:', devices);
+                return;
+            }
+
+            console.log('UI: Processing', devices.length, 'devices');
+
+            // 应用排序
+            devices = applySorting(devices);
+
+            // 只有当设备数量变化时才完全重建表格
+            if (currentRowCount !== newDeviceCount) {
+                console.log('UI: Device count changed, rebuilding table');
+                tbody.innerHTML = '';
+                
+                devices.forEach((device, index) => {
+                    if (!device.ip && !device.hostname) {
+                        console.warn(`UI: Device ${index} missing ip and hostname:`, device);
+                        return;
+                    }
+                    
+                    const row = tbody.insertRow();
+                    populateDeviceRow(row, device, index);
+                });
+            } else {
+                // 设备数量相同时，只更新内容
+                console.log('UI: Device count unchanged, updating existing rows');
+                const rows = tbody.getElementsByTagName('tr');
+                
+                devices.forEach((device, index) => {
+                    if (!device.ip && !device.hostname) {
+                        return;
+                    }
+                    
+                    if (index < rows.length) {
+                        populateDeviceRow(rows[index], device, index);
+                    }
+                });
+            }
+            
+            console.log('UI: Table update completed');
+        }
+
+        function populateDeviceRow(row, device, index) {
+            const displayName = device.alias || device.hostname || device.ip || '-';
+            const lastSeenTime = device.last_seen ? new Date(device.last_seen).toLocaleString('zh-CN', {
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }) : '-';
+            
+            row.innerHTML = `
+                <td>${index + 1}</td>
+                <td>${device.ip || '-'}</td>
+                <td>${device.hostname || '-'}</td>
+                <td>
+                    <input type="text" value="${device.alias || ''}" placeholder="设置别名" 
+                           style="width: 100px; padding: 4px 6px; border: 1px solid #ddd; border-radius: 3px; 
+                                  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+                                  font-size: 13px; line-height: 1.4;"
+                           onchange="setDeviceAlias('${device.mac}', this.value)">
+                    <button class="btn" style="padding: 3px 8px; font-size: 12px; margin-left: 5px; 
+                                           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;" 
+                            onclick="setDeviceAlias('${device.mac}', this.parentElement.parentElement.querySelector('input').value)">
+                        保存
+                    </button>
+                </td>
+                <td>${device.mac || '-'}</td>
+                <td>${device.vendor || '-'}</td>
+                <td class="${device.online ? 'status-online' : 'status-offline'}">
+                    ${device.online ? '在线' : '离线'}
+                </td>
+                <td class="timestamp">${lastSeenTime}</td>
+            `;
+        }
+
+        function setDeviceAlias(mac, alias) {
+            fetch('/api/device/alias', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ mac: mac, alias: alias })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Alias set successfully:', data);
+                // 不重新加载整个设备列表，而是直接更新当前行的别名显示
+                updateDeviceAliasInTable(mac, alias);
+            })
+            .catch(error => console.error('Error setting alias:', error));
+        }
+
+        function sortDevices(column) {
+            console.log('UI: Sorting by column:', column);
+            
+            // 如果点击的是当前排序列，则切换排序顺序
+            if (currentSortColumn === column) {
+                currentSortOrder = currentSortOrder === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSortColumn = column;
+                currentSortOrder = 'asc'; // 新列默认升序
+            }
+            
+            console.log('UI: Sort config:', { column: currentSortColumn, order: currentSortOrder });
+            
+            // 更新排序指示器
+            updateSortIndicators();
+            
+            // 重新加载设备列表以应用新排序
+            loadDevices();
+        }
+
+        function applySorting(devices) {
+            const sortedDevices = [...devices]; // 创建副本避免修改原数组
+            
+            if (currentSortColumn === 'ip') {
+                sortedDevices.sort((a, b) => {
+                    const aIP = (a.ip || '0.0.0.0').split('.').map(Number);
+                    const bIP = (b.ip || '0.0.0.0').split('.').map(Number);
+                    for (let i = 0; i < 4; i++) {
+                        if (aIP[i] !== bIP[i]) {
+                            return currentSortOrder === 'asc' ? aIP[i] - bIP[i] : bIP[i] - aIP[i];
+                        }
+                    }
+                    return 0;
+                });
+            } else if (currentSortColumn === 'last_seen') {
+                sortedDevices.sort((a, b) => {
+                    const aTime = a.last_seen ? new Date(a.last_seen).getTime() : 0;
+                    const bTime = b.last_seen ? new Date(b.last_seen).getTime() : 0;
+                    return currentSortOrder === 'asc' ? aTime - bTime : bTime - aTime;
+                });
+            }
+            
+            return sortedDevices;
+        }
+
+        function updateSortIndicators() {
+            // 清除所有排序指示器
+            document.querySelectorAll('.sort-indicator').forEach(indicator => {
+                indicator.textContent = '';
+                indicator.classList.remove('active');
+            });
+            
+            // 设置当前排序列的指示器
+            const currentIndicator = document.querySelector(`.sort-indicator[data-column="${currentSortColumn}"]`);
+            if (currentIndicator) {
+                currentIndicator.textContent = currentSortOrder === 'asc' ? '▲' : '▼';
+                currentIndicator.classList.add('active');
+            }
+        }
+
+        function updateDeviceAliasInTable(mac, newAlias) {
+            const tbody = document.getElementById('devicesBody');
+            const rows = tbody.getElementsByTagName('tr');
+            
+            for (let row of rows) {
+                const cells = row.getElementsByTagName('td');
+                if (cells.length >= 3) {
+                    const aliasInput = cells[2].querySelector('input');
+                    if (aliasInput && row.innerHTML.includes(mac)) {
+                        aliasInput.value = newAlias;
+                        console.log(`UI: Updated alias for MAC ${mac} to ${newAlias}`);
+                        break;
+                    }
+                }
+            }
+        }
+
+        function updateEventsLog(events) {
+            const log = document.getElementById('eventsLog');
+            log.innerHTML = '';
+
+            // 统一按时间倒序显示（最新的在顶部）
+            const sortedEvents = events.slice().sort((a, b) => 
+                new Date(b.timestamp) - new Date(a.timestamp)
+            );
+            
+            // 只显示最新的50个事件
+            sortedEvents.slice(0, 50).forEach(event => {
+                addEventToLog(event, false); // false表示不插入到顶部，而是追加
+            });
+        }
+
+        function addEventToLog(event, insertToTop = true) {
+            const log = document.getElementById('eventsLog');
+            const eventDiv = document.createElement('div');
+            eventDiv.className = `event event-${event.type.toLowerCase()}`;
+            
+            const time = new Date(event.timestamp).toLocaleTimeString();
+            eventDiv.innerHTML = `
+                <span class="timestamp">[${time}]</span> 
+                <strong>${event.type}:</strong> ${event.message}
+            `;
+            
+            if (insertToTop) {
+                // SSE新事件：插入到顶部
+                log.insertBefore(eventDiv, log.firstChild);
+            } else {
+                // 初始加载：追加到底部（因为已经按倒序排好了）
+                log.appendChild(eventDiv);
+            }
+            
+            // 保持最多显示50个事件（减少内存占用）
+            while (log.children.length > 50) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        function scanNow() {
+            fetch('/api/scan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ action: 'now' })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Scan started:', data);
+                isScanning = true;
+                updateScanStatus('正在扫描', true);
+            })
+            .catch(error => console.error('Error starting scan:', error));
+        }
+
+        function updateScanStatus(status, scanning) {
+            const statusElement = document.getElementById('scanStatus');
+            const statusContainer = statusElement.parentElement;
+            
+            statusElement.textContent = status;
+            
+            if (scanning) {
+                statusContainer.classList.add('scanning');
+            } else {
+                statusContainer.classList.remove('scanning');
+            }
+        }
+
+        function testTelegramNotification() {
+            console.log('Testing Telegram notification...');
+            
+            // 显示加载状态
+            const button = event.target;
+            const originalText = button.textContent;
+            button.textContent = '🔄 测试中...';
+            button.disabled = true;
+            
+            // 记录测试开始时间
+            const testStartTime = new Date().toISOString();
+            console.log('=== Telegram Test Start ===');
+            console.log('Time:', testStartTime);
+            
+            fetch('/api/test/telegram', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('=== Telegram Test Response ===');
+                console.log('Response:', data);
+                console.log('Time:', new Date().toISOString());
+                
+                // 构建详细的日志信息
+                let logMessage = `=== Telegram推送测试日志 ===\n`;
+                logMessage += `测试开始时间: ${testStartTime}\n`;
+                logMessage += `测试结束时间: ${new Date().toISOString()}\n`;
+                logMessage += `测试结果: ${data.success ? '成功' : '失败'}\n\n`;
+                
+                if (data.success) {
+                    logMessage += `✅ 推送成功！\n\n`;
+                    logMessage += `配置信息:\n`;
+                    logMessage += `- 启用状态: ${data.details.config.enabled}\n`;
+                    logMessage += `- Chat ID: ${data.details.config.chat_id}\n`;
+                    logMessage += `- 代理状态: ${data.details.config.proxy_enabled}\n`;
+                    logMessage += `- 时间戳: ${data.details.timestamp}\n\n`;
+                    logMessage += `请检查Telegram是否收到测试消息。`;
+                } else {
+                    logMessage += `❌ 推送失败！\n\n`;
+                    logMessage += `错误信息: ${data.error}\n`;
+                    logMessage += `详细说明: ${data.details}\n\n`;
+                    logMessage += `请检查配置并重试。`;
+                }
+                
+                logMessage += `\n=== API响应详情 ===\n`;
+                logMessage += `${JSON.stringify(data, null, 2)}`;
+                
+                // 显示结果弹窗
+                if (data.success) {
+                    alert('✅ 测试推送成功！\n\n请检查Telegram是否收到测试消息。\n\n详细日志已记录到控制台，可以点击"复制日志"按钮复制。');
+                } else {
+                    alert('❌ 测试推送失败！\n\n错误信息：' + data.error + '\n详细说明：' + data.details + '\n\n详细日志已记录到控制台，可以点击"复制日志"按钮复制。');
+                }
+                
+                // 保存日志到全局变量供复制使用
+                window.testLogMessage = logMessage;
+                console.log('=== Full Test Log ===');
+                console.log(logMessage);
+                
+                // 显示复制按钮
+                showCopyLogButton();
+            })
+            .catch(error => {
+                console.log('=== Telegram Test Error ===');
+                console.log('Error:', error);
+                console.log('Time:', new Date().toISOString());
+                
+                const logMessage = `=== Telegram推送测试日志 ===\n` +
+                    `测试开始时间: ${testStartTime}\n` +
+                    `测试结束时间: ${new Date().toISOString()}\n` +
+                    `测试结果: 请求失败\n\n` +
+                    `错误信息: ${error.message}\n\n` +
+                    `请检查网络连接并重试。`;
+                
+                window.testLogMessage = logMessage;
+                console.log('=== Full Test Log ===');
+                console.log(logMessage);
+                
+                alert('❌ 测试请求失败！\n\n错误信息：' + error.message + '\n\n详细日志已记录到控制台，可以点击"复制日志"按钮复制。');
+                showCopyLogButton();
+            })
+            .finally(() => {
+                // 恢复按钮状态
+                button.textContent = originalText;
+                button.disabled = false;
+            });
+        }
+        
+        function showCopyLogButton() {
+            // 检查是否已存在复制按钮
+            if (document.getElementById('copyLogBtn')) {
+                return;
+            }
+            
+            // 创建复制按钮
+            const copyBtn = document.createElement('button');
+            copyBtn.id = 'copyLogBtn';
+            copyBtn.textContent = '📋 复制测试日志';
+            copyBtn.style.cssText = 'background: #27ae60; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-left: 10px;';
+            copyBtn.onclick = copyTestLog;
+            
+            // 将按钮添加到测试按钮旁边
+            const testBtn = document.querySelector('button[onclick="testTelegramNotification()"]');
+            if (testBtn && testBtn.parentNode) {
+                testBtn.parentNode.appendChild(copyBtn);
+            }
+        }
+        
+        function copyTestLog() {
+            if (window.testLogMessage) {
+                // 创建临时文本区域
+                const textArea = document.createElement('textarea');
+                textArea.value = window.testLogMessage;
+                textArea.style.position = 'fixed';
+                textArea.style.opacity = '0';
+                document.body.appendChild(textArea);
+                textArea.select();
+                
+                try {
+                    document.execCommand('copy');
+                    alert('✅ 测试日志已复制到剪贴板！');
+                } catch (err) {
+                    alert('❌ 复制失败，请手动选择控制台日志复制。');
+                } finally {
+                    document.body.removeChild(textArea);
+                }
+            } else {
+                alert('❌ 没有可复制的日志，请先运行测试。');
+            }
+        }
+
+        function startCountdown() {
+            // 清除之前的倒计时
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            
+            // 如果正在扫描，不启动倒计时
+            if (isScanning) {
+                updateScanStatus('正在扫描', true);
+                return;
+            }
+            
+            // 如果从未设置过下次扫描时间，显示等待状态
+            if (nextScanTime === 0) {
+                updateScanStatus('等待中', false);
+                return;
+            }
+            
+            // 启动倒计时，基于服务器返回的实际下次扫描时间
+            countdownInterval = setInterval(() => {
+                if (isScanning) {
+                    if (countdownInterval) {
+                        clearInterval(countdownInterval);
+                        countdownInterval = null;
+                    }
+                    return;
+                }
+                
+                const now = Date.now();
+                const remaining = Math.max(0, Math.floor((nextScanTime - now) / 1000));
+                
+                if (remaining === 0) {
+                    if (countdownInterval) {
+                        clearInterval(countdownInterval);
+                        countdownInterval = null;
+                    }
+                    updateScanStatus('扫描中...', true);
+                    // 等待扫描开始事件
+                } else {
+                    updateScanStatus(formatTime(remaining), false);
+                }
+            }, 1000);
+        }
+
+        function formatTime(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            if (minutes > 0) {
+                return `${minutes}:${secs.toString().padStart(2, '0')}`;
+            } else {
+                return `${secs}s`;
+            }
+        }
+
+        function toggleConfig() {
+            const modal = document.getElementById('configModal');
+            modal.style.display = 'block';
+            loadConfig();
+        }
+
+        function closeConfigDialog() {
+            const modal = document.getElementById('configModal');
+            modal.style.display = 'none';
+        }
+
+        function loadScanStatus() {
+            return fetch('/api/scan/status')
+                .then(response => response.json())
+                .then(status => {
+                    isScanning = status.is_scanning;
+                    nextScanTime = status.next_scan_time * 1000; // 转换为毫秒
+                    scanIntervalSec = status.scan_interval_sec;
+                    console.log('Scan status loaded:', {
+                        isScanning: isScanning,
+                        nextScanTime: new Date(nextScanTime),
+                        scanIntervalSec: scanIntervalSec
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading scan status:', error);
+                    // 如果获取失败，使用默认估算
+                    if (nextScanTime === 0) {
+                        nextScanTime = Date.now() + (scanIntervalSec * 1000);
+                    }
+                });
+        }
+
+        function loadConfig() {
+            fetch('/api/config')
+                .then(response => response.json())
+                .then(config => {
+                    document.getElementById('bindAddr').value = config.bind_addr;
+                    document.getElementById('port').value = config.port;
+                    document.getElementById('scanIntervalSec').value = config.scan_interval_sec;
+                    document.getElementById('pingTimeoutMs').value = config.ping_timeout_ms;
+                    document.getElementById('offlineRetryCount').value = config.offline_retry_count;
+                    document.getElementById('offlineRetryInterval').value = config.offline_retry_interval;
+                    document.getElementById('dnsCacheMin').value = config.dns_cache_min;
+                    
+                    // Telegram配置
+                    document.getElementById('telegramEnabled').value = config.telegram_enabled ? 'true' : 'false';
+                    document.getElementById('telegramBotToken').value = config.telegram_bot_token || '';
+                    document.getElementById('telegramChatID').value = config.telegram_chat_id || '';
+                    
+                    // 代理配置
+                    document.getElementById('proxyEnabled').value = config.proxy_enabled ? 'true' : 'false';
+                    document.getElementById('proxyHost').value = config.proxy_host || '';
+                    document.getElementById('proxyPort').value = config.proxy_port || 1080;
+                    document.getElementById('proxyUsername').value = config.proxy_username || '';
+                    document.getElementById('proxyPassword').value = config.proxy_password || '';
+                    
+                    // 更新扫描间隔变量
+                    scanIntervalSec = config.scan_interval_sec || 300;
+                    console.log('Config loaded, scanIntervalSec:', scanIntervalSec);
+                })
+                .catch(error => console.error('Error loading config:', error));
+        }
+
+        function loadNetworks() {
+            return fetch('/api/networks')
+                .then(response => response.json())
+                .then(data => {
+                    availableNetworks = data.available_networks || [];
+                    scanNetworks = data.scan_networks || [];
+                    excludeNetworks = data.exclude_networks || [];
+                    
+                    // 如果没有配置扫描网段，默认选择第一个网段
+                    if (scanNetworks.length === 0 && availableNetworks.length > 0) {
+                        scanNetworks = [availableNetworks[0]];
+                        console.log('Auto-selected first network:', availableNetworks[0]);
+                    }
+                    
+                    renderNetworks();
+                    console.log('Networks loaded:', data);
+                })
+                .catch(error => console.error('Error loading networks:', error));
+        }
+
+        function renderNetworks() {
+            // 渲染可用网段（可多选）
+            const availableDiv = document.getElementById('availableNetworks');
+            availableDiv.innerHTML = '';
+            availableNetworks.forEach(network => {
+                const item = document.createElement('div');
+                item.className = 'network-item';
+                item.innerHTML = `
+                    <input type="checkbox" id="avail_${network}" value="${network}" 
+                           ${scanNetworks.includes(network) ? 'checked' : ''} 
+                           onchange="toggleScanNetwork('${network}')">
+                    <label for="avail_${network}">${network}</label>
+                `;
+                availableDiv.appendChild(item);
+            });
+            
+            // 渲染扫描网段
+            renderScanNetworks();
+            
+            // 渲染排除网段
+            renderExcludeNetworks();
+        }
+
+        function renderScanNetworks() {
+            const scanDiv = document.getElementById('scanNetworks');
+            scanDiv.innerHTML = '';
+            scanNetworks.forEach(network => {
+                const item = document.createElement('div');
+                item.className = 'network-item';
+                item.innerHTML = `
+                    <label>${network}</label>
+                    <button onclick="removeScanNetwork('${network}')">删除</button>
+                `;
+                scanDiv.appendChild(item);
+            });
+        }
+
+        function renderExcludeNetworks() {
+            const excludeDiv = document.getElementById('excludeNetworks');
+            excludeDiv.innerHTML = '';
+            excludeNetworks.forEach(network => {
+                const item = document.createElement('div');
+                item.className = 'network-item';
+                item.innerHTML = `
+                    <label>${network}</label>
+                    <button onclick="removeExcludeNetwork('${network}')">删除</button>
+                `;
+                excludeDiv.appendChild(item);
+            });
+        }
+
+        function toggleScanNetwork(network) {
+            const checkbox = document.getElementById(`avail_${network}`);
+            if (checkbox.checked) {
+                if (!scanNetworks.includes(network)) {
+                    scanNetworks.push(network);
+                }
+            } else {
+                scanNetworks = scanNetworks.filter(n => n !== network);
+            }
+            renderScanNetworks();
+        }
+
+        function addScanNetwork() {
+            const network = prompt('请输入要扫描的网段 (例如: 192.168.1.0/24):');
+            if (network && network.trim()) {
+                if (!scanNetworks.includes(network.trim())) {
+                    scanNetworks.push(network.trim());
+                    renderScanNetworks();
+                }
+            }
+        }
+
+        function removeScanNetwork(network) {
+            scanNetworks = scanNetworks.filter(n => n !== network);
+            renderScanNetworks();
+            
+            // 更新可用网段复选框
+            const checkbox = document.getElementById(`avail_${network}`);
+            if (checkbox) {
+                checkbox.checked = false;
+            }
+        }
+
+        function addExcludeNetwork() {
+            const network = prompt('请输入要排除的网段 (例如: 192.168.1.0/24):');
+            if (network && network.trim()) {
+                if (!excludeNetworks.includes(network.trim())) {
+                    excludeNetworks.push(network.trim());
+                    renderExcludeNetworks();
+                }
+            }
+        }
+
+        function removeExcludeNetwork(network) {
+            excludeNetworks = excludeNetworks.filter(n => n !== network);
+            renderExcludeNetworks();
+        }
+
+        function saveConfig() {
+            const config = {
+                bind_addr: document.getElementById('bindAddr').value,
+                port: parseInt(document.getElementById('port').value),
+                scan_interval_sec: parseInt(document.getElementById('scanIntervalSec').value),
+                ping_timeout_ms: parseInt(document.getElementById('pingTimeoutMs').value),
+                offline_retry_count: parseInt(document.getElementById('offlineRetryCount').value),
+                offline_retry_interval: parseInt(document.getElementById('offlineRetryInterval').value),
+                dns_cache_min: parseInt(document.getElementById('dnsCacheMin').value),
+                scan_networks: scanNetworks,
+                exclude_networks: excludeNetworks,
+                telegram_enabled: document.getElementById('telegramEnabled').value === 'true',
+                telegram_bot_token: document.getElementById('telegramBotToken').value,
+                telegram_chat_id: document.getElementById('telegramChatID').value,
+                proxy_enabled: document.getElementById('proxyEnabled').value === 'true',
+                proxy_host: document.getElementById('proxyHost').value,
+                proxy_port: parseInt(document.getElementById('proxyPort').value),
+                proxy_username: document.getElementById('proxyUsername').value,
+                proxy_password: document.getElementById('proxyPassword').value
+            };
+
+            fetch('/api/config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(config)
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Config saved:', data);
+                // 显示重启提示
+                alert('配置已保存，重启后生效');
+                closeConfigDialog();
+            })
+            .catch(error => console.error('Error saving config:', error));
+        }
+
+        function toggleNetworkConfig() {
+            const modal = document.getElementById('networkConfigModal');
+            modal.style.display = 'block';
+            loadNetworkConfig();
+        }
+
+        function closeNetworkConfigDialog() {
+            const modal = document.getElementById('networkConfigModal');
+            modal.style.display = 'none';
+        }
+
+        function loadNetworkConfig() {
+            fetch('/api/networks/config')
+                .then(response => response.json())
+                .then(config => {
+                    scanNetworks = config.scan_networks || [];
+                    excludeNetworks = config.exclude_networks || [];
+                    
+                    // 如果没有配置扫描网段，默认选择第一个可用网段
+                    if (scanNetworks.length === 0 && availableNetworks.length > 0) {
+                        scanNetworks = [availableNetworks[0]];
+                        console.log('Auto-selected first network in config:', availableNetworks[0]);
+                    }
+                    
+                    renderNetworks();
+                    console.log('Network config loaded:', config);
+                })
+                .catch(error => console.error('Error loading network config:', error));
+        }
+
+        function saveNetworkConfig() {
+            const config = {
+                scan_networks: scanNetworks,
+                exclude_networks: excludeNetworks
+            };
+
+            fetch('/api/networks/config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(config)
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Network config saved:', data);
+                alert('网络配置已保存，立即生效');
+                closeNetworkConfigDialog();
+            })
+            .catch(error => console.error('Error saving network config:', error));
+        }
+
+        // Ping测试相关函数
+        function showPingTestDialog() {
+            document.getElementById('pingTestModal').style.display = 'block';
+            document.getElementById('pingTestLogs').style.display = 'none';
+            document.getElementById('pingTestLogContent').innerHTML = '';
+            
+            // 重置测试次数
+            document.getElementById('pingTestCount').value = '4';
+            
+            // 获取本地IP前缀并填充
+            fetch('/api/local-ip')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        console.error('获取本地IP失败:', data.error);
+                        document.getElementById('pingTestIP').value = '192.168.1.';
+                        return;
+                    }
+                    
+                    // 使用默认IP前缀
+                    document.getElementById('pingTestIP').value = data.default || '192.168.1.';
+                    console.log('获取到的网段信息:', data.networks);
+                    console.log('提取的IP前缀:', data.ip_prefixes);
+                    console.log('使用默认前缀:', data.default);
+                })
+                .catch(error => {
+                    console.error('获取本地IP失败:', error);
+                    document.getElementById('pingTestIP').value = '192.168.1.';
+                });
+        }
+
+        function closePingTestDialog() {
+            document.getElementById('pingTestModal').style.display = 'none';
+        }
+
+        function startPingTest() {
+            const ip = document.getElementById('pingTestIP').value.trim();
+            const count = parseInt(document.getElementById('pingTestCount').value);
+
+            // 验证输入
+            if (!ip) {
+                alert('请输入IP地址');
+                return;
+            }
+
+            if (!count || count < 1 || count > 100) {
+                alert('测试次数必须在1-100之间');
+                return;
+            }
+
+            // 验证IP格式 - 支持完整IP或IP前缀
+            const fullIPRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+            const prefixRegex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){2}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.$/;
+            
+            if (!fullIPRegex.test(ip) && !prefixRegex.test(ip)) {
+                alert('请输入有效的IP地址格式（如：192.168.1.1 或 192.168.1.）');
+                return;
+            }
+
+            // 如果是前缀格式，自动补全为常见的网关地址
+            let testIP = ip;
+            if (prefixRegex.test(ip)) {
+                testIP = ip + '1'; // 默认测试网关地址
+            }
+
+            // 显示日志区域
+            document.getElementById('pingTestLogs').style.display = 'block';
+            document.getElementById('pingTestLogContent').innerHTML = '<div class="ping-log-entry">开始ping测试 ' + testIP + '，共' + count + '次...</div>';
+
+            // 禁用按钮防止重复点击
+            const buttons = document.querySelectorAll('#pingTestModal button');
+            buttons.forEach(btn => btn.disabled = true);
+
+            // 发送ping测试请求
+            fetch('/api/ping/test', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    ip: testIP,
+                    count: count
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                displayPingResults(data);
+            })
+            .catch(error => {
+                console.error('Ping测试失败:', error);
+                document.getElementById('pingTestLogContent').innerHTML += 
+                    '<div class="ping-log-entry ping-failure">测试失败: ' + error.message + '</div>';
+            })
+            .finally(() => {
+                // 重新启用按钮
+                buttons.forEach(btn => btn.disabled = false);
+            });
+        }
+
+        function displayPingResults(data) {
+            const logContent = document.getElementById('pingTestLogContent');
+            
+            // 清空之前的内容
+            logContent.innerHTML = '';
+
+            // 显示测试信息
+            logContent.innerHTML += '<div class="ping-log-entry">测试目标: ' + data.ip + '</div>';
+            logContent.innerHTML += '<div class="ping-log-entry">测试时间: ' + data.start_time + ' - ' + data.end_time + '</div>';
+            logContent.innerHTML += '<div class="ping-log-entry">----------------------------------------</div>';
+
+            // 显示每次ping的结果
+            data.results.forEach(result => {
+                const entry = document.createElement('div');
+                entry.className = 'ping-log-entry ' + (result.success ? 'ping-success' : 'ping-failure');
+                
+                if (result.success) {
+                    entry.innerHTML = 'PING #' + result.sequence + ': 成功 - RTT=' + result.rtt + ' - ' + result.time;
+                } else {
+                    entry.innerHTML = 'PING #' + result.sequence + ': 失败 - ' + result.error + ' - ' + result.time;
+                }
+                
+                logContent.appendChild(entry);
+            });
+
+            // 显示汇总信息
+            logContent.innerHTML += '<div class="ping-log-entry">----------------------------------------</div>';
+            
+            const summary = document.createElement('div');
+            summary.className = 'ping-summary';
+            summary.innerHTML = `
+                <strong>测试汇总:</strong><br>
+                总次数: ${data.total_count} | 成功: ${data.success_count} | 失败: ${data.failed_count}<br>
+                丢包率: ${data.loss_rate.toFixed(1)}%<br>
+                延迟统计: 最小=${data.min_rtt}, 最大=${data.max_rtt}, 平均=${data.avg_rtt}
+            `;
+            logContent.appendChild(summary);
+
+            // 滚动到底部
+            logContent.scrollTop = logContent.scrollHeight;
+        }
+
+        // 点击弹窗外部关闭弹窗
+        window.onclick = function(event) {
+            const pingModal = document.getElementById('pingTestModal');
+            const configModal = document.getElementById('configModal');
+            const networkModal = document.getElementById('networkConfigModal');
+            
+            if (event.target == pingModal) {
+                closePingTestDialog();
+            }
+            if (event.target == configModal) {
+                closeConfigDialog();
+            }
+            if (event.target == networkModal) {
+                closeNetworkConfigDialog();
+            }
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', init);
+        
+        // 页面卸载时清理资源
+        window.addEventListener('beforeunload', () => {
+            // 清理EventSource
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+            
+            // 清理倒计时定时器
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            
+            // 清理防抖动定时器
+            if (deviceRefreshTimeout) {
+                clearTimeout(deviceRefreshTimeout);
+                deviceRefreshTimeout = null;
+            }
+            
+            // 清理事件数组
+            events = [];
+            
+            console.log('Page resources cleaned up');
+        });
+        
+        // 页面可见性变化时的优化
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                // 页面隐藏时暂停倒计时
+                if (countdownInterval) {
+                    clearInterval(countdownInterval);
+                    countdownInterval = null;
+                }
+                
+                // 页面隐藏时清理防抖动定时器
+                if (deviceRefreshTimeout) {
+                    clearTimeout(deviceRefreshTimeout);
+                    deviceRefreshTimeout = null;
+                }
+            } else {
+                // 页面显示时恢复倒计时
+                if (!isScanning && nextScanTime > 0) {
+                    startCountdown();
+                }
+            }
+        });
+    </script>
+</body>
+</html>

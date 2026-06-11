@@ -1,0 +1,13 @@
+{
+  "bind_addr": "0.0.0.0",
+  "port": 8082,
+  "scan_interval_sec": 300,
+  "ping_timeout_ms": 1000,
+  "offline_retry_count": 2,
+  "offline_retry_interval": 30,
+  "dns_cache_min": 60,
+  "data_file": "/tmp/lanscan/devices.json",
+  "log_file": "/tmp/lanscan/lanscan.log",
+  "max_devices": 100,
+  "memory_mode": true
+}

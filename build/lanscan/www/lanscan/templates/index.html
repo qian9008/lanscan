@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 10px 15px;
+            border-radius: 6px;
+            background: #f8f9fa;
+        }
+
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-top: 4px;
+        }
+
+        .stat-online {
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+
+        .stat-offline {
+            background: #fadbd8;
+            color: #e74c3c;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 24px;
+        }
+
+        .btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .btn:hover {
+            background: #2980b9;
+        }
+
+        .btn.secondary {
+            background: #95a5a6;
+        }
+
+        .btn.secondary:hover {
+            background: #7f8c8d;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background: #34495e;
+            color: white;
+            padding: 15px;
+            font-weight: bold;
+        }
+
+        .panel-content {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .devices-panel {
+            min-height: 300px;
+        }
+
+        .events-panel {
+            min-height: 250px;
+        }
+
+        .devices-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .devices-table th,
+        .devices-table td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid #ecf0f1;
+            white-space: nowrap;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .devices-table th:nth-child(1), /* IP地址 */
+        .devices-table td:nth-child(1) {
+            width: 120px;
+            text-align: center;
+        }
+
+        .devices-table th:nth-child(2), /* 主机名 */
+        .devices-table td:nth-child(2) {
+            width: 200px;
+            max-width: 200px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .devices-table th:nth-child(3), /* 别名 */
+        .devices-table td:nth-child(3) {
+            width: 200px;
+        }
+
+        .devices-table th:nth-child(4), /* MAC地址 */
+        .devices-table td:nth-child(4) {
+            width: 140px;
+            text-align: center;
+            font-family: monospace;
+        }
+
+        .devices-table th:nth-child(5), /* 厂商 */
+        .devices-table td:nth-child(5) {
+            width: 100px;
+        }
+
+        .devices-table th:nth-child(6), /* 状态 */
+        .devices-table td:nth-child(6) {
+            width: 80px;
+            text-align: center;
+        }
+
+        .devices-table th:nth-child(7), /* 最后上线时间 */
+        .devices-table td:nth-child(7) {
+            width: 150px;
+            text-align: center;
+        }
+
+        .devices-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #2c3e50;
+            font-size: 13px;
+        }
+
+        .status-online {
+            color: #27ae60;
+            font-weight: bold;
+        }
+
+        .status-offline {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .events-log {
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .event {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-radius: 3px;
+        }
+
+        .event-online {
+            background: #d5f4e6;
+            color: #27ae60;
+        }
+
+        .event-offline {
+            background: #fadbd8;
+            color: #e74c3c;
+        }
+
+        .event-info {
+            background: #e8f4f8;
+            color: #3498db;
+        }
+
+        .config-panel {
+            grid-column: 1 / -1;
+        }
+
+        .config-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            padding: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+
+        .form-group input {
+            padding: 8px;
+            border: 1px solid #bdc3c7;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        .timestamp {
+            color: #7f8c8d;
+            font-size: 11px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .config-panel {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌐 LAN Scanner</h1>
+            <div>
+                <button class="btn" onclick="scanNow()">立即扫描</button>
+                <button class="btn secondary" onclick="toggleConfig()">设置</button>
+            </div>
+        </div>
+
+        <div class="header">
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-number" id="totalDevices">0</div>
+                    <div class="stat-label">总设备</div>
+                </div>
+                <div class="stat-item stat-online">
+                    <div class="stat-number" id="onlineDevices">0</div>
+                    <div class="stat-label">在线</div>
+                </div>
+                <div class="stat-item stat-offline">
+                    <div class="stat-number" id="offlineDevices">0</div>
+                    <div class="stat-label">离线</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="panel devices-panel">
+                <div class="panel-header">设备列表</div>
+                <div class="panel-content">
+                    <table class="devices-table" id="devicesTable">
+                        <thead>
+                            <tr>
+                                <th>IP地址</th>
+                                <th>主机名</th>
+                                <th>别名</th>
+                                <th>MAC地址</th>
+                                <th>厂商</th>
+                                <th>状态</th>
+                                <th>最后上线时间</th>
+                            </tr>
+                        </thead>
+                        <tbody id="devicesBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel events-panel">
+                <div class="panel-header">事件日志</div>
+                <div class="panel-content">
+                    <div class="events-log" id="eventsLog">
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel config-panel" id="configPanel" style="display: none;">
+                <div class="panel-header">配置设置</div>
+                <div class="config-form">
+                    <div class="form-group">
+                        <label>监听地址</label>
+                        <input type="text" id="bindAddr">
+                    </div>
+                    <div class="form-group">
+                        <label>端口</label>
+                        <input type="number" id="port">
+                    </div>
+                    <div class="form-group">
+                        <label>扫描间隔(秒)</label>
+                        <input type="number" id="scanIntervalSec">
+                    </div>
+                    <div class="form-group">
+                        <label>Ping超时(毫秒)</label>
+                        <input type="number" id="pingTimeoutMs">
+                    </div>
+                    <div class="form-group">
+                        <label>离线重试次数</label>
+                        <input type="number" id="offlineRetryCount">
+                    </div>
+                    <div class="form-group">
+                        <label>重试间隔(秒)</label>
+                        <input type="number" id="offlineRetryInterval">
+                    </div>
+                    <div class="form-group">
+                        <label>DNS缓存(分钟)</label>
+                        <input type="number" id="dnsCacheMin">
+                    </div>
+                    <div class="form-group" style="justify-content: flex-end;">
+                        <button class="btn" onclick="saveConfig()">保存配置</button>
+                        <button class="btn secondary" onclick="toggleConfig()">取消</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let eventSource;
+
+        function init() {
+            console.log('UI: Initializing...');
+            loadDevices();
+            loadEvents();
+            startEventStream();
+            loadConfig();
+        }
+
+        function loadDevices() {
+            console.log('UI: Loading devices...');
+            fetch('/api/devices')
+                .then(response => {
+                    console.log('UI: Response status:', response.status);
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('UI: Received device data:', data);
+                    console.log('UI: Devices array:', data.devices);
+                    console.log('UI: Devices count:', data.devices ? data.devices.length : 0);
+                    
+                    if (data.devices && Array.isArray(data.devices)) {
+                        updateDevicesTable(data.devices);
+                        updateStats(data);
+                    } else {
+                        console.error('UI: Invalid devices data format');
+                    }
+                })
+                .catch(error => {
+                    console.error('UI: Error loading devices:', error);
+                });
+        }
+
+        function updateStats(data) {
+            document.getElementById('totalDevices').textContent = data.total_count || 0;
+            document.getElementById('onlineDevices').textContent = data.online_count || 0;
+            document.getElementById('offlineDevices').textContent = data.offline_count || 0;
+        }
+
+        function loadEvents() {
+            fetch('/api/events')
+                .then(response => response.json())
+                .then(data => {
+                    updateEventsLog(data.events);
+                })
+                .catch(error => console.error('Error loading events:', error));
+        }
+
+        function startEventStream() {
+            eventSource = new EventSource('/api/events/stream');
+            
+            eventSource.onmessage = function(event) {
+                const eventData = JSON.parse(event.data);
+                addEventToLog(eventData);
+                
+                // 如果是设备状态变化事件，刷新设备列表
+                if (eventData.type === 'ONLINE' || eventData.type === 'OFFLINE') {
+                    setTimeout(loadDevices, 1000);
+                }
+            };
+
+            eventSource.onerror = function(error) {
+                console.error('EventStream error:', error);
+                setTimeout(startEventStream, 5000); // 5秒后重连
+            };
+        }
+
+        function updateDevicesTable(devices) {
+            console.log('UI: updateDevicesTable called with:', devices);
+            const tbody = document.getElementById('devicesBody');
+            if (!tbody) {
+                console.error('UI: devicesBody element not found');
+                return;
+            }
+            
+            console.log('UI: Clearing table body');
+            tbody.innerHTML = '';
+
+            if (!Array.isArray(devices)) {
+                console.error('UI: devices is not an array:', devices);
+                return;
+            }
+
+            console.log('UI: Processing', devices.length, 'devices');
+
+            // 按IP地址排序
+            devices.sort((a, b) => {
+                const aIP = a.ip.split('.').map(Number);
+                const bIP = b.ip.split('.').map(Number);
+                for (let i = 0; i < 4; i++) {
+                    if (aIP[i] !== bIP[i]) {
+                        return aIP[i] - bIP[i];
+                    }
+                }
+                return 0;
+            });
+
+            devices.forEach((device, index) => {
+                console.log(`UI: Processing device ${index}:`, device);
+                
+                // 检查设备数据完整性
+                if (!device.ip && !device.hostname) {
+                    console.warn(`UI: Device ${index} missing ip and hostname:`, device);
+                    return; // 跳过无效设备
+                }
+                
+                const row = tbody.insertRow();
+                const displayName = device.alias || device.hostname || device.ip || '-';
+                const lastSeenTime = device.last_seen ? new Date(device.last_seen).toLocaleString('zh-CN', {
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                }) : '-';
+                
+                // 只显示最后上线时间，不显示离线时间
+                // last_seen 既能体现最新上线时间，也能通过时间差判断离线情况
+                
+                row.innerHTML = `
+                    <td>${device.ip || '-'}</td>
+                    <td>${device.hostname || '-'}</td>
+                    <td>
+                        <input type="text" value="${device.alias || ''}" placeholder="设置别名" 
+                               style="width: 100px; padding: 4px 6px; border: 1px solid #ddd; border-radius: 3px; 
+                                      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+                                      font-size: 13px; line-height: 1.4;"
+                               onchange="setDeviceAlias('${device.mac}', this.value)">
+                        <button class="btn" style="padding: 3px 8px; font-size: 12px; margin-left: 5px; 
+                                               font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;" 
+                                onclick="setDeviceAlias('${device.mac}', this.parentElement.parentElement.querySelector('input').value)">
+                            保存
+                        </button>
+                    </td>
+                    <td>${device.mac || '-'}</td>
+                    <td>${device.vendor || '-'}</td>
+                    <td class="${device.online ? 'status-online' : 'status-offline'}">
+                        ${device.online ? '在线' : '离线'}
+                    </td>
+                    <td class="timestamp">${lastSeenTime}</td>
+                `;
+                console.log(`UI: Added row for device ${device.ip}`);
+            });
+            
+            console.log('UI: Table update completed');
+        }
+
+        function setDeviceAlias(mac, alias) {
+            fetch('/api/device/alias', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ mac: mac, alias: alias })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Alias set successfully:', data);
+                // 不重新加载整个设备列表，而是直接更新当前行的别名显示
+                updateDeviceAliasInTable(mac, alias);
+            })
+            .catch(error => console.error('Error setting alias:', error));
+        }
+
+        function updateDeviceAliasInTable(mac, newAlias) {
+            const tbody = document.getElementById('devicesBody');
+            const rows = tbody.getElementsByTagName('tr');
+            
+            for (let row of rows) {
+                const cells = row.getElementsByTagName('td');
+                if (cells.length >= 3) {
+                    const aliasInput = cells[2].querySelector('input');
+                    if (aliasInput && row.innerHTML.includes(mac)) {
+                        aliasInput.value = newAlias;
+                        console.log(`UI: Updated alias for MAC ${mac} to ${newAlias}`);
+                        break;
+                    }
+                }
+            }
+        }
+
+        function updateEventsLog(events) {
+            const log = document.getElementById('eventsLog');
+            log.innerHTML = '';
+
+            events.slice(-50).reverse().forEach(event => {
+                addEventToLog(event);
+            });
+        }
+
+        function addEventToLog(event) {
+            const log = document.getElementById('eventsLog');
+            const eventDiv = document.createElement('div');
+            eventDiv.className = `event event-${event.type.toLowerCase()}`;
+            
+            const time = new Date(event.timestamp).toLocaleTimeString();
+            eventDiv.innerHTML = `
+                <span class="timestamp">[${time}]</span> 
+                <strong>${event.type}:</strong> ${event.message}
+            `;
+            
+            log.insertBefore(eventDiv, log.firstChild);
+            
+            // 保持最多显示100个事件
+            while (log.children.length > 100) {
+                log.removeChild(log.lastChild);
+            }
+        }
+
+        function scanNow() {
+            fetch('/api/scan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ action: 'now' })
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Scan started:', data);
+            })
+            .catch(error => console.error('Error starting scan:', error));
+        }
+
+        function toggleConfig() {
+            const panel = document.getElementById('configPanel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function loadConfig() {
+            fetch('/api/config')
+                .then(response => response.json())
+                .then(config => {
+                    document.getElementById('bindAddr').value = config.bind_addr;
+                    document.getElementById('port').value = config.port;
+                    document.getElementById('scanIntervalSec').value = config.scan_interval_sec;
+                    document.getElementById('pingTimeoutMs').value = config.ping_timeout_ms;
+                    document.getElementById('offlineRetryCount').value = config.offline_retry_count;
+                    document.getElementById('offlineRetryInterval').value = config.offline_retry_interval;
+                    document.getElementById('dnsCacheMin').value = config.dns_cache_min;
+                })
+                .catch(error => console.error('Error loading config:', error));
+        }
+
+        function saveConfig() {
+            const config = {
+                bind_addr: document.getElementById('bindAddr').value,
+                port: parseInt(document.getElementById('port').value),
+                scan_interval_sec: parseInt(document.getElementById('scanIntervalSec').value),
+                ping_timeout_ms: parseInt(document.getElementById('pingTimeoutMs').value),
+                offline_retry_count: parseInt(document.getElementById('offlineRetryCount').value),
+                offline_retry_interval: parseInt(document.getElementById('offlineRetryInterval').value),
+                dns_cache_min: parseInt(document.getElementById('dnsCacheMin').value)
+            };
+
+            fetch('/api/config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(config)
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Config saved:', data);
+                toggleConfig();
+            })
+            .catch(error => console.error('Error saving config:', error));
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #7f8c8d;
+            font-size: 16px;
+        }
+
+        .api-section {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .api-header {
+            background: #3498db;
+            color: white;
+            padding: 15px 20px;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .api-content {
+            padding: 20px;
+        }
+
+        .endpoint {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-left: 4px solid #3498db;
+            border-radius: 4px;
+        }
+
+        .method {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .get { background: #28a745; color: white; }
+        .post { background: #007bff; color: white; }
+        .put { background: #ffc107; color: #212529; }
+        .delete { background: #dc3545; color: white; }
+
+        .endpoint-url {
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            color: #e74c3c;
+            margin: 10px 0;
+            padding: 10px;
+            background: #2c3e50;
+            color: #ecf0f1;
+            border-radius: 4px;
+            word-break: break-all;
+        }
+
+        .description {
+            margin: 10px 0;
+            color: #555;
+        }
+
+        .params {
+            margin: 15px 0;
+        }
+
+        .param {
+            margin: 8px 0;
+            padding: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+        }
+
+        .param-name {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .param-type {
+            color: #6c757d;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+
+        .response {
+            margin: 15px 0;
+            padding: 15px;
+            background: #d4edda;
+            border-radius: 4px;
+            border-left: 4px solid #28a745;
+        }
+
+        .response pre {
+            margin: 10px 0;
+            padding: 10px;
+            background: #2c3e50;
+            color: #ecf0f1;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 14px;
+        }
+
+        .try-it {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 8px 16px;
+            background: #17a2b8;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .try-it:hover {
+            background: #138496;
+        }
+
+        .nav {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .nav ul {
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .nav li {
+            background: #e9ecef;
+            padding: 8px 16px;
+            border-radius: 20px;
+        }
+
+        .nav li a {
+            color: #495057;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .nav li a:hover {
+            color: #007bff;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+
+        .status-ok { background: #d4edda; color: #155724; }
+        .status-error { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔌 LAN Scanner API Documentation</h1>
+            <p>RESTful API 接口文档和测试工具</p>
+        </div>
+
+        <div class="nav">
+            <ul>
+                <li><a href="#devices">设备管理</a></li>
+                <li><a href="#events">事件日志</a></li>
+                <li><a href="#config">系统配置</a></li>
+                <li><a href="#scan">扫描控制</a></li>
+                <li><a href="#networks">网络配置</a></li>
+                <li><a href="#networks-config">网络配置(内存)</a></li>
+                <li><a href="#scan-status">扫描状态</a></li>
+                <li><a href="#device-alias">设备别名</a></li>
+            </ul>
+        </div>
+
+        <!-- 设备管理 -->
+        <div id="devices" class="api-section">
+            <div class="api-header">📱 设备管理</div>
+            <div class="api-content">
+                <div class="endpoint">
+                    <span class="method get">GET</span>
+                    <div class="endpoint-url">/api/devices</div>
+                    <div class="description">获取所有设备列表</div>
+                    <div class="params">无参数</div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{
+  "devices": [
+    {
+      "ip": "192.168.50.1",
+      "hostname": "router",
+      "mac": "00:11:22:33:44:55",
+      "vendor": "Cisco Systems",
+      "online": true,
+      "first_seen": "2026-01-01T10:00:00Z",
+      "last_seen": "2026-01-01T12:00:00Z"
+    }
+  ]
+}</pre>
+                    </div>
+                    <a href="/api/devices" class="try-it" target="_blank">🧪 试一试</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 事件日志 -->
+        <div id="events" class="api-section">
+            <div class="api-header">📋 事件日志</div>
+            <div class="api-content">
+                <div class="endpoint">
+                    <span class="method get">GET</span>
+                    <div class="endpoint-url">/api/events</div>
+                    <div class="description">获取事件日志列表</div>
+                    <div class="params">无参数</div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{
+  "events": [
+    {
+      "type": "ONLINE",
+      "ip": "192.168.50.100",
+      "message": "Device PC-001 (192.168.50.100) is online",
+      "timestamp": "2026-01-01T12:00:00Z"
+    }
+  ]
+}</pre>
+                    </div>
+                    <a href="/api/events" class="try-it" target="_blank">🧪 试一试</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 系统配置 -->
+        <div id="config" class="api-section">
+            <div class="api-header">⚙️ 系统配置</div>
+            <div class="api-content">
+                <div class="endpoint">
+                    <span class="method get">GET</span>
+                    <div class="endpoint-url">/api/config</div>
+                    <div class="description">获取系统配置信息</div>
+                    <div class="params">无参数</div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{
+  "bind_addr": "0.0.0.0",
+  "port": 8082,
+  "scan_interval_sec": 200,
+  "ping_timeout_ms": 500,
+  "offline_retry_count": 3,
+  "offline_retry_interval": 10,
+  "dns_cache_min": 300,
+  "data_file": "data/devices.json",
+  "oui_file": "data/oui.json",
+  "device_aliases": {}
+}</pre>
+                    </div>
+                    <a href="/api/config" class="try-it" target="_blank">🧪 试一试</a>
+                </div>
+
+                <div class="endpoint">
+                    <span class="method post">POST</span>
+                    <div class="endpoint-url">/api/config</div>
+                    <div class="description">更新系统配置（重启生效）</div>
+                    <div class="params">
+                        <div class="param">
+                            <div class="param-name">bind_addr</div>
+                            <div class="param-type">string</div>
+                            监听地址
+                        </div>
+                        <div class="param">
+                            <div class="param-name">port</div>
+                            <div class="param-type">number</div>
+                            监听端口
+                        </div>
+                        <div class="param">
+                            <div class="param-name">scan_interval_sec</div>
+                            <div class="param-type">number</div>
+                            扫描间隔(秒)
+                        </div>
+                    </div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{"message": "Config saved successfully"}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 扫描控制 -->
+        <div id="scan" class="api-section">
+            <div class="api-header">🔄 扫描控制</div>
+            <div class="api-content">
+                <div class="endpoint">
+                    <span class="method post">POST</span>
+                    <div class="endpoint-url">/api/scan</div>
+                    <div class="description">触发立即扫描</div>
+                    <div class="params">
+                        <div class="param">
+                            <div class="param-name">action</div>
+                            <div class="param-type">string</div>
+                            操作类型: "now"
+                        </div>
+                    </div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{"message": "Scan started"}</pre>
+                    </div>
+                    <button onclick="tryScan()" class="try-it">🧪 立即扫描</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 网络配置 -->
+        <div id="networks" class="api-section">
+            <div class="api-header">🌐 网络配置</div>
+            <div class="api-content">
+                <div class="endpoint">
+                    <span class="method get">GET</span>
+                    <div class="endpoint-url">/api/networks</div>
+                    <div class="description">获取可用网络列表</div>
+                    <div class="params">无参数</div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{
+  "available_networks": ["192.168.50.1/24", "10.0.0.1/24"],
+  "scan_networks": ["192.168.50.1/24"],
+  "exclude_networks": []
+}</pre>
+                    </div>
+                    <a href="/api/networks" class="try-it" target="_blank">🧪 试一试</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 网络配置(内存) -->
+        <div id="networks-config" class="api-section">
+            <div class="api-header">🌐 网络配置(内存)</div>
+            <div class="api-content">
+                <div class="endpoint">
+                    <span class="method get">GET</span>
+                    <div class="endpoint-url">/api/networks/config</div>
+                    <div class="description">获取内存中的网络配置</div>
+                    <div class="params">无参数</div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{
+  "scan_networks": ["192.168.50.1/24"],
+  "exclude_networks": ["10.0.0.1/24"]
+}</pre>
+                    </div>
+                    <a href="/api/networks/config" class="try-it" target="_blank">🧪 试一试</a>
+                </div>
+
+                <div class="endpoint">
+                    <span class="method post">POST</span>
+                    <div class="endpoint-url">/api/networks/config</div>
+                    <div class="description">更新内存网络配置（立即生效）</div>
+                    <div class="params">
+                        <div class="param">
+                            <div class="param-name">scan_networks</div>
+                            <div class="param-type">array</div>
+                            扫描网段列表
+                        </div>
+                        <div class="param">
+                            <div class="param-name">exclude_networks</div>
+                            <div class="param-type">array</div>
+                            排除网段列表
+                        </div>
+                    </div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{"message": "Network config updated successfully"}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 扫描状态 -->
+        <div id="scan-status" class="api-section">
+            <div class="api-header">📊 扫描状态</div>
+            <div class="api-content">
+                <div class="endpoint">
+                    <span class="method get">GET</span>
+                    <div class="endpoint-url">/api/scan/status</div>
+                    <div class="description">获取当前扫描状态</div>
+                    <div class="params">无参数</div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{
+  "is_scanning": false,
+  "next_scan_time": 1701234567,
+  "scan_interval_sec": 200
+}</pre>
+                    </div>
+                    <a href="/api/scan/status" class="try-it" target="_blank">🧪 试一试</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 设备别名 -->
+        <div id="device-alias" class="api-section">
+            <div class="api-header">🏷️ 设备别名</div>
+            <div class="api-content">
+                <div class="endpoint">
+                    <span class="method post">POST</span>
+                    <div class="endpoint-url">/api/device/alias</div>
+                    <div class="description">设置设备别名</div>
+                    <div class="params">
+                        <div class="param">
+                            <div class="param-name">mac</div>
+                            <div class="param-type">string</div>
+                            设备MAC地址
+                        </div>
+                        <div class="param">
+                            <div class="param-name">alias</div>
+                            <div class="param-type">string</div>
+                            设备别名
+                        </div>
+                    </div>
+                    <div class="response">
+                        <strong>响应示例：</strong>
+                        <pre>{"message": "Alias set successfully"}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 实时事件流 -->
+        <div class="api-section">
+            <div class="api-header">📡 实时事件流</div>
+            <div class="api-content">
+                <div class="endpoint">
+                    <span class="method get">GET</span>
+                    <div class="endpoint-url">/api/events/stream</div>
+                    <div class="description">Server-Sent Events 实时事件流</div>
+                    <div class="params">无参数</div>
+                    <div class="response">
+                        <strong>事件格式：</strong>
+                        <pre>data: {"type":"SCAN_START","ip":"SYSTEM","message":"开始网络扫描","timestamp":"2026-01-01T12:00:00Z"}
+
+data: {"type":"ONLINE","ip":"192.168.50.100","message":"Device PC-001 (192.168.50.100) is online","timestamp":"2026-01-01T12:00:00Z"}
+
+data: {"type":"SCAN_END","ip":"SYSTEM","message":"网络扫描完成，发现5个设备","timestamp":"2026-01-01T12:00:30Z"}</pre>
+                    </div>
+                    <button onclick="tryEventStream()" class="try-it">🧪 连接事件流</button>
+                    <div id="eventStatus" class="status status-ok">未连接</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function tryScan() {
+            fetch('/api/scan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ action: 'now' })
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert('扫描已启动: ' + JSON.stringify(data, null, 2));
+            })
+            .catch(error => {
+                alert('扫描失败: ' + error.message);
+            });
+        }
+
+        function tryEventStream() {
+            const statusDiv = document.getElementById('eventStatus');
+            const eventSource = new EventSource('/api/events/stream');
+            
+            statusDiv.textContent = '连接中...';
+            statusDiv.className = 'status status-ok';
+            
+            eventSource.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                console.log('收到事件:', data);
+                statusDiv.textContent = '已连接';
+                statusDiv.className = 'status status-ok';
+            };
+            
+            eventSource.onerror = function(error) {
+                console.error('EventStream error:', error);
+                statusDiv.textContent = '连接失败';
+                statusDiv.className = 'status status-error';
+                eventSource.close();
+            };
+            
+            // 5秒后自动关闭
+            setTimeout(() => {
+                eventSource.close();
+                statusDiv.textContent = '已断开';
+                statusDiv.className = 'status';
+            }, 5000);
+        }
+
+        // 页面加载时检查API可用性
+        window.addEventListener('load', function() {
+            checkAPIStatus();
+        });
+
+        function checkAPIStatus() {
+            const endpoints = [
+                '/api/devices',
+                '/api/events',
+                '/api/config',
+                '/api/networks',
+                '/api/scan/status'
+            ];
+            
+            endpoints.forEach(endpoint => {
+                fetch(endpoint)
+                    .then(response => {
+                        if (response.ok) {
+                            console.log(`✅ ${endpoint} - 可用`);
+                        } else {
+                            console.log(`❌ ${endpoint} - 错误: ${response.status}`);
+                        }
+                    })
+                    .catch(error => {
+                        console.log(`❌ ${endpoint} - 失败: ${error.message}`);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>

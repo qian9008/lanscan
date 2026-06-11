@@ -1,0 +1,409 @@
+package storage
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestNew(t *testing.T) {
+	storage := New()
+
+	if storage == nil {
+		t.Fatal("New() returned nil")
+	}
+
+	if storage.file != "data/devices.json" {
+		t.Errorf("Expected file = 'data/devices.json', got '%s'", storage.file)
+	}
+
+	if storage.devices == nil {
+		t.Error("Devices map is not initialized")
+	}
+
+	if storage.events == nil {
+		t.Error("Events slice is not initialized")
+	}
+
+	if len(storage.devices) != 0 {
+		t.Errorf("Expected 0 devices, got %d", len(storage.devices))
+	}
+
+	if len(storage.events) != 0 {
+		t.Errorf("Expected 0 events, got %d", len(storage.events))
+	}
+}
+
+func TestUpdateDevice(t *testing.T) {
+	storage := New()
+
+	// 测试添加新设备
+	testTime := time.Now()
+	storage.UpdateDevice("192.168.1.1", "router", "00:11:22:33:44:55", "Cisco", true)
+
+	device := storage.GetDevice("192.168.1.1")
+	if device == nil {
+		t.Fatal("Device not found after update")
+	}
+
+	if device.IP != "192.168.1.1" {
+		t.Errorf("Expected IP = '192.168.1.1', got '%s'", device.IP)
+	}
+
+	if device.Hostname != "router" {
+		t.Errorf("Expected Hostname = 'router', got '%s'", device.Hostname)
+	}
+
+	if device.MAC != "00:11:22:33:44:55" {
+		t.Errorf("Expected MAC = '00:11:22:33:44:55', got '%s'", device.MAC)
+	}
+
+	if device.Vendor != "Cisco" {
+		t.Errorf("Expected Vendor = 'Cisco', got '%s'", device.Vendor)
+	}
+
+	if !device.Online {
+		t.Error("Expected Online = true, got false")
+	}
+
+	if device.FirstSeen.Before(testTime) {
+		t.Error("FirstSeen should be set to current time")
+	}
+
+	if device.LastSeen.Before(testTime) {
+		t.Error("LastSeen should be set to current time")
+	}
+
+	// 测试更新现有设备
+	time.Sleep(10 * time.Millisecond) // 确保时间不同
+	storage.UpdateDevice("192.168.1.1", "router-updated", "00:11:22:33:44:55", "Cisco Systems", false)
+
+	updatedDevice := storage.GetDevice("192.168.1.1")
+	if updatedDevice == nil {
+		t.Fatal("Device not found after update")
+	}
+
+	if updatedDevice.Hostname != "router-updated" {
+		t.Errorf("Expected updated Hostname = 'router-updated', got '%s'", updatedDevice.Hostname)
+	}
+
+	if updatedDevice.Vendor != "Cisco Systems" {
+		t.Errorf("Expected updated Vendor = 'Cisco Systems', got '%s'", updatedDevice.Vendor)
+	}
+
+	if updatedDevice.Online {
+		t.Error("Expected Online = false after update, got true")
+	}
+
+	// FirstSeen 不应该改变
+	if !updatedDevice.FirstSeen.Equal(device.FirstSeen) {
+		t.Error("FirstSeen should not change when updating existing device")
+	}
+
+	// LastSeen 应该更新
+	if !updatedDevice.LastSeen.After(device.LastSeen) {
+		t.Error("LastSeen should be updated when updating device")
+	}
+}
+
+func TestGetDevice(t *testing.T) {
+	storage := New()
+
+	// 测试获取不存在的设备
+	device := storage.GetDevice("192.168.1.100")
+	if device != nil {
+		t.Error("Expected nil for non-existent device")
+	}
+
+	// 添加设备
+	storage.UpdateDevice("192.168.1.100", "test", "aa:bb:cc:dd:ee:ff", "Test Vendor", true)
+
+	// 测试获取存在的设备
+	device = storage.GetDevice("192.168.1.100")
+	if device == nil {
+		t.Fatal("Device not found after adding")
+	}
+
+	if device.IP != "192.168.1.100" {
+		t.Errorf("Expected IP = '192.168.1.100', got '%s'", device.IP)
+	}
+}
+
+func TestGetDevices(t *testing.T) {
+	storage := New()
+
+	// 测试空存储
+	devices := storage.GetDevices()
+	if len(devices) != 0 {
+		t.Errorf("Expected 0 devices, got %d", len(devices))
+	}
+
+	// 添加多个设备
+	storage.UpdateDevice("192.168.1.1", "router", "00:11:22:33:44:55", "Cisco", true)
+	storage.UpdateDevice("192.168.1.2", "phone", "aa:bb:cc:dd:ee:ff", "Apple", true)
+	storage.UpdateDevice("192.168.1.3", "laptop", "11:22:33:44:55:66", "Dell", false)
+
+	devices = storage.GetDevices()
+	if len(devices) != 3 {
+		t.Errorf("Expected 3 devices, got %d", len(devices))
+	}
+
+	// 验证设备是否存在
+	deviceMap := make(map[string]*Device)
+	for _, device := range devices {
+		deviceMap[device.IP] = device
+	}
+
+	if deviceMap["192.168.1.1"] == nil {
+		t.Error("Device 192.168.1.1 not found")
+	}
+
+	if deviceMap["192.168.1.2"] == nil {
+		t.Error("Device 192.168.1.2 not found")
+	}
+
+	if deviceMap["192.168.1.3"] == nil {
+		t.Error("Device 192.168.1.3 not found")
+	}
+}
+
+func TestAddEvent(t *testing.T) {
+	storage := New()
+
+	testTime := time.Now()
+	storage.AddEvent("ONLINE", "192.168.1.1", "Device came online")
+
+	events := storage.GetEvents()
+	if len(events) != 1 {
+		t.Errorf("Expected 1 event, got %d", len(events))
+	}
+
+	event := events[0]
+	if event.Type != "ONLINE" {
+		t.Errorf("Expected Type = 'ONLINE', got '%s'", event.Type)
+	}
+
+	if event.IP != "192.168.1.1" {
+		t.Errorf("Expected IP = '192.168.1.1', got '%s'", event.IP)
+	}
+
+	if event.Message != "Device came online" {
+		t.Errorf("Expected Message = 'Device came online', got '%s'", event.Message)
+	}
+
+	if event.Timestamp.Before(testTime) {
+		t.Error("Timestamp should be set to current time")
+	}
+}
+
+func TestGetEvents(t *testing.T) {
+	storage := New()
+
+	// 测试空事件列表
+	events := storage.GetEvents()
+	if len(events) != 0 {
+		t.Errorf("Expected 0 events, got %d", len(events))
+	}
+
+	// 添加多个事件
+	storage.AddEvent("ONLINE", "192.168.1.1", "Device 1 online")
+	storage.AddEvent("OFFLINE", "192.168.1.2", "Device 2 offline")
+	storage.AddEvent("INFO", "192.168.1.1", "Device 1 info")
+
+	events = storage.GetEvents()
+	if len(events) != 3 {
+		t.Errorf("Expected 3 events, got %d", len(events))
+	}
+
+	// 验证事件顺序（应该按添加时间排序）
+	if events[0].Type != "ONLINE" {
+		t.Errorf("First event type should be 'ONLINE', got '%s'", events[0].Type)
+	}
+
+	if events[1].Type != "OFFLINE" {
+		t.Errorf("Second event type should be 'OFFLINE', got '%s'", events[1].Type)
+	}
+
+	if events[2].Type != "INFO" {
+		t.Errorf("Third event type should be 'INFO', got '%s'", events[2].Type)
+	}
+}
+
+func TestGetOnlineDevices(t *testing.T) {
+	storage := New()
+
+	// 测试空存储
+	onlineDevices := storage.GetOnlineDevices()
+	if len(onlineDevices) != 0 {
+		t.Errorf("Expected 0 online devices, got %d", len(onlineDevices))
+	}
+
+	// 添加混合在线/离线设备
+	storage.UpdateDevice("192.168.1.1", "router", "00:11:22:33:44:55", "Cisco", true)
+	storage.UpdateDevice("192.168.1.2", "phone", "aa:bb:cc:dd:ee:ff", "Apple", false)
+	storage.UpdateDevice("192.168.1.3", "laptop", "11:22:33:44:55:66", "Dell", true)
+	storage.UpdateDevice("192.168.1.4", "tablet", "22:33:44:55:66:77", "Samsung", false)
+
+	onlineDevices = storage.GetOnlineDevices()
+	if len(onlineDevices) != 2 {
+		t.Errorf("Expected 2 online devices, got %d", len(onlineDevices))
+	}
+
+	// 验证在线设备
+	onlineMap := make(map[string]bool)
+	for _, device := range onlineDevices {
+		onlineMap[device.IP] = device.Online
+	}
+
+	if !onlineMap["192.168.1.1"] {
+		t.Error("Device 192.168.1.1 should be online")
+	}
+
+	if !onlineMap["192.168.1.3"] {
+		t.Error("Device 192.168.1.3 should be online")
+	}
+
+	if onlineMap["192.168.1.2"] {
+		t.Error("Device 192.168.1.2 should be offline")
+	}
+
+	if onlineMap["192.168.1.4"] {
+		t.Error("Device 192.168.1.4 should be offline")
+	}
+}
+
+func TestDeviceFields(t *testing.T) {
+	storage := New()
+
+	// 测试所有字段
+	storage.UpdateDevice("192.168.1.1", "test-hostname", "00:11:22:33:44:55", "Test Vendor", true)
+
+	device := storage.GetDevice("192.168.1.1")
+	if device == nil {
+		t.Fatal("Device not found")
+	}
+
+	// 测试初始重试次数
+	if device.OfflineRetryCount != 0 {
+		t.Errorf("Expected OfflineRetryCount = 0, got %d", device.OfflineRetryCount)
+	}
+
+	// 测试时间字段
+	now := time.Now()
+	if device.FirstSeen.After(now) {
+		t.Error("FirstSeen should not be in the future")
+	}
+
+	if device.LastSeen.After(now) {
+		t.Error("LastSeen should not be in the future")
+	}
+
+	if device.LastSeen.Before(device.FirstSeen) {
+		t.Error("LastSeen should not be before FirstSeen")
+	}
+}
+
+func TestConcurrentAccess(t *testing.T) {
+	storage := New()
+
+	// 并发测试：多个goroutine同时访问存储
+	done := make(chan bool, 10)
+
+	// 启动多个goroutine添加设备
+	for i := 0; i < 5; i++ {
+		go func(id int) {
+			ip := fmt.Sprintf("192.168.1.%d", id+1)
+			hostname := fmt.Sprintf("device-%d", id+1)
+			storage.UpdateDevice(ip, hostname, "00:11:22:33:44:55", "Test", true)
+			done <- true
+		}(i)
+	}
+
+	// 启动多个goroutine添加事件
+	for i := 0; i < 5; i++ {
+		go func(id int) {
+			ip := fmt.Sprintf("192.168.1.%d", id+1)
+			storage.AddEvent("INFO", ip, fmt.Sprintf("Event %d", id+1))
+			done <- true
+		}(i)
+	}
+
+	// 等待所有goroutine完成
+	for i := 0; i < 10; i++ {
+		<-done
+	}
+
+	// 验证结果
+	devices := storage.GetDevices()
+	if len(devices) != 5 {
+		t.Errorf("Expected 5 devices, got %d", len(devices))
+	}
+
+	events := storage.GetEvents()
+	if len(events) != 5 {
+		t.Errorf("Expected 5 events, got %d", len(events))
+	}
+}
+
+func TestEdgeCases(t *testing.T) {
+	storage := New()
+
+	// 测试空字符串
+	storage.UpdateDevice("", "", "", "", true)
+	device := storage.GetDevice("")
+	if device != nil {
+		t.Error("Empty IP should not create device")
+	}
+
+	// 测试特殊字符
+	storage.UpdateDevice("192.168.1.1", "test\n\r\t", "00:11:22:33:44:55", "Test\"Vendor'", true)
+	device = storage.GetDevice("192.168.1.1")
+	if device != nil && device.Hostname != "test\n\r\t" {
+		t.Errorf("Special characters not handled correctly: got '%s'", device.Hostname)
+	}
+
+	// 测试长字符串
+	longHostname := strings.Repeat("a", 1000)
+	storage.UpdateDevice("192.168.1.2", longHostname, "00:11:22:33:44:55", "Test", true)
+	device = storage.GetDevice("192.168.1.2")
+	if device != nil && len(device.Hostname) != 1000 {
+		t.Errorf("Long hostname truncated: expected 1000 chars, got %d", len(device.Hostname))
+	}
+}
+
+// 基准测试
+func BenchmarkUpdateDevice(b *testing.B) {
+	storage := New()
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		ip := fmt.Sprintf("192.168.1.%d", i%254+1)
+		storage.UpdateDevice(ip, "test", "00:11:22:33:44:55", "Test", true)
+	}
+}
+
+func BenchmarkGetDevice(b *testing.B) {
+	storage := New()
+
+	// 预先添加一些设备
+	for i := 0; i < 100; i++ {
+		ip := fmt.Sprintf("192.168.1.%d", i+1)
+		storage.UpdateDevice(ip, "test", "00:11:22:33:44:55", "Test", true)
+	}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		ip := fmt.Sprintf("192.168.1.%d", (i%100)+1)
+		storage.GetDevice(ip)
+	}
+}
+
+func BenchmarkAddEvent(b *testing.B) {
+	storage := New()
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		storage.AddEvent("INFO", "192.168.1.1", "Test message")
+	}
+}

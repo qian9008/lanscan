@@ -1,0 +1,24 @@
+{
+  "bind_addr": "0.0.0.0",
+  "port": 8082,
+  "scan_interval_sec": 300,
+  "ping_timeout_ms": 800,
+  "offline_retry_count": 4,
+  "offline_retry_interval": 2,
+  "dns_cache_min": 300,
+  "data_file": "data/devices.json",
+  "oui_file": "data/oui.json",
+  "device_aliases": {},
+  "scan_networks": [
+    "192.168.50.188/24"
+  ],
+  "exclude_networks": [],
+  "telegram_bot_token": "7959036278:AAFpqNwXnaND0NmjWNzknI4snJzfe8WJhOE",
+  "telegram_chat_id": "842734895",
+  "telegram_enabled": false,
+  "proxy_enabled": false,
+  "proxy_host": "",
+  "proxy_port": 1080,
+  "proxy_username": "",
+  "proxy_password": ""
+}

@@ -1,0 +1,7 @@
+*.exe
+lanscan-linux-*
+temp-extract/
+dist/
+.trae/
+000/
+ooo/
